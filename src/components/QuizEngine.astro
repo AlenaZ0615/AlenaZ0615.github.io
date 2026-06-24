@@ -1,0 +1,683 @@
+---
+import type { QuizMeta } from "../data/quizzes/types";
+
+const { quiz, pageUrl } = Astro.props as { quiz: QuizMeta; pageUrl: string };
+
+// 只序列化客户端需要的字段（函数无法序列化）
+const clientData = JSON.stringify({
+  slug: quiz.slug,
+  title: quiz.title,
+  subtitle: quiz.subtitle,
+  questions: quiz.questions,
+  results: quiz.results.map((r) => ({
+    id: r.id,
+    name: r.name,
+    avatar: r.avatar,
+    tagline: r.tagline,
+    desc: r.desc,
+    traits: r.traits,
+    color: r.color,
+  })),
+  pageUrl,
+});
+---
+
+<div class="quiz-page" id="quiz-app">
+  <!-- 开场 -->
+  <section class="quiz-intro" id="quiz-intro">
+    <div class="quiz-intro-badge">✨ 趣味测试</div>
+    <h1 class="quiz-intro-title" set:html={quiz.title.replace(
+      /(.+)你是(.+)/,
+      '$1你是<span class="gradient-text">$2</span>'
+    )}>
+    </h1>
+    <p class="quiz-intro-desc" set:html={quiz.subtitle.replace(/\n/g, "<br />")}></p>
+    <button class="quiz-start-btn" id="btn-start">开始测试 →</button>
+  </section>
+
+  <!-- 题目区 -->
+  <section class="quiz-question" id="quiz-question" style="display:none;">
+    <div class="quiz-progress">
+      <div class="quiz-progress-bar">
+        <div class="quiz-progress-fill" id="progress-fill"></div>
+      </div>
+      <span class="quiz-progress-text" id="progress-text"></span>
+    </div>
+    <h2 class="quiz-q-title" id="q-title"></h2>
+    <div class="quiz-options" id="q-options"></div>
+  </section>
+
+  <!-- 结果区 -->
+  <section class="quiz-result" id="quiz-result" style="display:none;">
+    <div class="result-card">
+      <div class="result-avatar" id="result-avatar"></div>
+      <h2 class="result-name" id="result-name"></h2>
+      <p class="result-tagline" id="result-tagline"></p>
+      <p class="result-desc" id="result-desc"></p>
+      <div class="result-traits" id="result-traits"></div>
+      <div class="result-actions">
+        <button class="quiz-restart-btn" id="btn-restart">再测一次</button>
+      </div>
+    </div>
+    <div class="share-panel">
+      <p class="share-panel-title">📤 分享你的结果</p>
+      <div class="share-buttons" id="share-buttons"></div>
+    </div>
+  </section>
+</div>
+
+<script define:vars={{ quizData: clientData }}>
+  // ====== 从后端注入数据 ======
+  const QUIZ = JSON.parse(quizData);
+
+  // ====== 状态 ======
+  let currentQ = 0;
+  const scores = new Array(QUIZ.results.length).fill(0);
+
+  // ====== DOM 引用 ======
+  const intro = document.getElementById("quiz-intro");
+  const questionEl = document.getElementById("quiz-question");
+  const resultEl = document.getElementById("quiz-result");
+  const progressFill = document.getElementById("progress-fill");
+  const progressText = document.getElementById("progress-text");
+  const qTitle = document.getElementById("q-title");
+  const qOptions = document.getElementById("q-options");
+
+  // ====== 渲染题目 ======
+  function renderQuestion(index) {
+    const q = QUIZ.questions[index];
+    qTitle.textContent = q.q;
+    progressFill.style.width = `${(index / QUIZ.questions.length) * 100}%`;
+    progressText.textContent = `${index + 1} / ${QUIZ.questions.length}`;
+
+    qOptions.innerHTML = "";
+    q.options.forEach((opt, oi) => {
+      const btn = document.createElement("button");
+      btn.className = "quiz-option";
+      btn.textContent = opt.text;
+      btn.style.animationDelay = `${oi * 0.08}s`;
+
+      btn.onclick = () => selectOption(index, oi);
+      qOptions.appendChild(btn);
+    });
+
+    questionEl.classList.remove("in");
+    void questionEl.offsetWidth;
+    questionEl.classList.add("in");
+  }
+
+  // ====== 选择选项 ======
+  function selectOption(qIndex, optIndex) {
+    const opt = QUIZ.questions[qIndex].options[optIndex];
+    opt.points.forEach((p, i) => {
+      scores[i] += p;
+    });
+
+    if (qIndex < QUIZ.questions.length - 1) {
+      currentQ++;
+      renderQuestion(currentQ);
+    } else {
+      showResult();
+    }
+  }
+
+  // ====== 计算结果 ======
+  function showResult() {
+    const maxScore = Math.max(...scores);
+    const maxIndices = scores
+      .map((s, i) => (s === maxScore ? i : -1))
+      .filter((i) => i >= 0);
+    const winner = QUIZ.results[maxIndices[Math.floor(Math.random() * maxIndices.length)]];
+
+    document.getElementById("result-avatar").textContent = winner.avatar;
+    document.getElementById("result-name").textContent = winner.name;
+    document.getElementById("result-name").style.color = winner.color;
+    document.getElementById("result-tagline").textContent = winner.tagline;
+    document.getElementById("result-desc").textContent = winner.desc;
+
+    const traitsEl = document.getElementById("result-traits");
+    traitsEl.innerHTML = winner.traits
+      .map(
+        (t) =>
+          `<span class="result-trait" style="background:${winner.color}18;color:${winner.color}">${t}</span>`
+      )
+      .join("");
+
+    questionEl.style.display = "none";
+    resultEl.style.display = "block";
+    resultEl.classList.remove("in");
+    void resultEl.offsetWidth;
+    resultEl.classList.add("in");
+
+    renderShareButtons();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ====== 事件绑定 ======
+  document.getElementById("btn-start").onclick = () => {
+    intro.style.display = "none";
+    questionEl.style.display = "block";
+    currentQ = 0;
+    scores.fill(0);
+    renderQuestion(currentQ);
+    questionEl.classList.remove("in");
+    void questionEl.offsetWidth;
+    questionEl.classList.add("in");
+  };
+
+  document.getElementById("btn-restart").onclick = () => {
+    resultEl.style.display = "none";
+    intro.style.display = "block";
+    currentQ = 0;
+    scores.fill(0);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // ====== 分享结果文案生成 ======
+  function getShareText() {
+    const name = document.getElementById("result-name").textContent;
+    const tagline = document.getElementById("result-tagline").textContent;
+    return `✨ ${QUIZ.title}\n\n我竟然是「${name}」——${tagline}！\n\n你也来测测 → ${QUIZ.pageUrl}`;
+  }
+
+  function getShareLink() {
+    return QUIZ.pageUrl;
+  }
+
+  // ====== 复制到剪贴板（带反馈） ======
+  async function copyWithFeedback(btn, text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      const icon = btn.querySelector(".share-icon");
+      const orig = icon ? icon.textContent : "";
+      if (icon) icon.textContent = "✅";
+      btn.classList.add("copied");
+      setTimeout(() => {
+        if (icon) icon.textContent = orig;
+        btn.classList.remove("copied");
+      }, 2000);
+    } catch {
+      // fallback
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      const icon = btn.querySelector(".share-icon");
+      const orig = icon ? icon.textContent : "";
+      if (icon) icon.textContent = "✅";
+      btn.classList.add("copied");
+      setTimeout(() => {
+        if (icon) icon.textContent = orig;
+        btn.classList.remove("copied");
+      }, 2000);
+    }
+  }
+
+  // ====== 系统分享（移动端原生分享面板，含微信/QQ） ======
+  async function systemShare() {
+    const shareText = getShareText();
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: QUIZ.title,
+          text: shareText.replace(`\n\n你也来测测 → ${QUIZ.pageUrl}`, ""),
+          url: QUIZ.pageUrl,
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  // ====== 分享到微博 ======
+  function shareToWeibo() {
+    const name = document.getElementById("result-name").textContent;
+    const tagline = document.getElementById("result-tagline").textContent;
+    const weiboText = `我测了「${QUIZ.title}」，结果是「${name}」——${tagline}！`;
+    const url = `https://service.weibo.com/share/share.php?url=${encodeURIComponent(QUIZ.pageUrl)}&title=${encodeURIComponent(weiboText)}&pic=&appkey=&searchPic=false`;
+    window.open(url, "_blank", "width=600,height=400");
+  }
+
+  // ====== 渲染分享按钮 ======
+  function renderShareButtons() {
+    const container = document.getElementById("share-buttons");
+    container.innerHTML = "";
+
+    // 系统分享（移动端优先）
+    if (navigator.share) {
+      const btn = document.createElement("button");
+      btn.className = "share-btn share-btn-primary";
+      btn.innerHTML = '<span class="share-icon">📤</span><span>分享给好友</span>';
+      btn.onclick = () => systemShare();
+      container.appendChild(btn);
+    }
+
+    // 复制结果文案
+    const copyBtn = document.createElement("button");
+    copyBtn.className = "share-btn";
+    copyBtn.innerHTML = '<span class="share-icon">📋</span><span>复制结果</span>';
+    copyBtn.onclick = () => copyWithFeedback(copyBtn, getShareText());
+    container.appendChild(copyBtn);
+
+    // 复制链接
+    const linkBtn = document.createElement("button");
+    linkBtn.className = "share-btn";
+    linkBtn.innerHTML = '<span class="share-icon">🔗</span><span>复制链接</span>';
+    linkBtn.onclick = () => copyWithFeedback(linkBtn, getShareLink());
+    container.appendChild(linkBtn);
+
+    // 分享到微博
+    const weiboBtn = document.createElement("button");
+    weiboBtn.className = "share-btn";
+    weiboBtn.innerHTML = '<span class="share-icon">📢</span><span>微博</span>';
+    weiboBtn.onclick = () => shareToWeibo();
+    container.appendChild(weiboBtn);
+  }
+</script>
+
+<style>
+  .quiz-page {
+    width: 95%;
+    margin: 0 auto;
+    padding: 1rem 0;
+  }
+
+  @media (min-width: 640px) {
+    .quiz-page {
+      width: 90%;
+      padding: 2rem 0;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .quiz-page {
+      width: 88%;
+    }
+  }
+
+  /* ====== 开场 ====== */
+  .quiz-intro {
+    text-align: center;
+    padding: 2rem 0;
+  }
+
+  @media (min-width: 640px) {
+    .quiz-intro {
+      padding: 3rem 0;
+    }
+  }
+
+  .quiz-intro-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    color: white;
+    padding: 0.3rem 1.2rem;
+    border-radius: 20px;
+    font-size: clamp(0.8rem, 2vw, 0.9rem);
+    font-weight: 600;
+    margin-bottom: 1.2rem;
+    letter-spacing: 0.05em;
+  }
+
+  .quiz-intro-title {
+    font-size: clamp(1.4rem, 6vw, 2rem);
+    margin-bottom: 0.75rem;
+    line-height: 1.4;
+  }
+
+  :global(.gradient-text) {
+    background: linear-gradient(135deg, var(--color-primary), #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .quiz-intro-desc {
+    color: var(--color-text-secondary);
+    font-size: clamp(0.85rem, 2vw, 1rem);
+    max-width: 95%;
+    margin: 0 auto 2rem;
+    line-height: 1.8;
+  }
+
+  @media (min-width: 640px) {
+    .quiz-intro-desc {
+      margin-bottom: 2.5rem;
+    }
+  }
+
+  .quiz-start-btn {
+    padding: 0.75rem 2.5rem;
+    font-size: clamp(0.95rem, 2.5vw, 1.1rem);
+    font-weight: 700;
+    font-family: inherit;
+    color: white;
+    background: linear-gradient(135deg, var(--color-primary), #d4a373);
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(199, 125, 141, 0.3);
+  }
+
+  .quiz-start-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(199, 125, 141, 0.4);
+  }
+
+  .quiz-start-btn:active {
+    transform: translateY(0);
+  }
+
+  /* ====== 题目区 ====== */
+  .quiz-question {
+    padding: 1rem 0;
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+
+  .quiz-question.in {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .quiz-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+  }
+
+  @media (min-width: 640px) {
+    .quiz-progress {
+      margin-bottom: 2.5rem;
+    }
+  }
+
+  .quiz-progress-bar {
+    flex: 1;
+    height: 6px;
+    background: var(--color-bg-secondary);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .quiz-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+    border-radius: 3px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .quiz-progress-text {
+    font-size: clamp(0.78rem, 1.8vw, 0.85rem);
+    color: var(--color-text-secondary);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .quiz-q-title {
+    font-size: clamp(1.15rem, 3.5vw, 1.4rem);
+    margin-bottom: 1.25rem;
+    line-height: 1.5;
+  }
+
+  @media (min-width: 640px) {
+    .quiz-q-title {
+      margin-bottom: 1.75rem;
+    }
+  }
+
+  .quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  @media (min-width: 640px) {
+    .quiz-options {
+      gap: 0.75rem;
+    }
+  }
+
+  .quiz-option {
+    display: block;
+    width: 100%;
+    padding: 0.85rem 1.1rem;
+    text-align: left;
+    font-size: clamp(0.88rem, 2vw, 1rem);
+    font-family: inherit;
+    font-weight: 500;
+    background: var(--color-card-bg);
+    color: var(--color-text);
+    border: 2px solid var(--color-border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    animation: option-in 0.4s ease both;
+  }
+
+  @media (min-width: 640px) {
+    .quiz-option {
+      padding: 1rem 1.25rem;
+    }
+  }
+
+  @keyframes option-in {
+    from {
+      opacity: 0;
+      transform: translateX(-12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .quiz-option:hover {
+    border-color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 5%, var(--color-card-bg));
+    transform: translateX(4px);
+  }
+
+  .quiz-option:active {
+    transform: scale(0.98);
+  }
+
+  /* ====== 结果区 ====== */
+  .quiz-result {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    padding: 1rem 0;
+  }
+
+  .quiz-result.in {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .result-card {
+    text-align: center;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 20px;
+    padding: 2rem 1.25rem;
+    box-shadow: var(--shadow-lg);
+  }
+
+  @media (min-width: 640px) {
+    .result-card {
+      padding: 2.5rem 2rem;
+      border-radius: 24px;
+    }
+  }
+
+  .result-avatar {
+    font-size: 4rem;
+    margin-bottom: 0.75rem;
+  }
+
+  @media (min-width: 640px) {
+    .result-avatar {
+      font-size: 5rem;
+    }
+  }
+
+  .result-name {
+    font-size: clamp(1.6rem, 5vw, 2.2rem);
+    margin-bottom: 0.35rem;
+  }
+
+  .result-tagline {
+    font-size: clamp(0.9rem, 2vw, 1rem);
+    color: var(--color-text-secondary);
+    margin-bottom: 1rem;
+    font-weight: 500;
+  }
+
+  .result-desc {
+    font-size: clamp(0.88rem, 2vw, 0.98rem);
+    color: var(--color-text);
+    line-height: 1.9;
+    max-width: 95%;
+    margin: 0 auto 1.25rem;
+    text-align: left;
+  }
+
+  .result-traits {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  @media (min-width: 640px) {
+    .result-traits {
+      margin-bottom: 2rem;
+    }
+  }
+
+  .result-trait {
+    display: inline-block;
+    padding: 0.25em 0.75em;
+    border-radius: 20px;
+    font-size: clamp(0.78rem, 1.8vw, 0.85rem);
+    font-weight: 600;
+  }
+
+  .result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .quiz-restart-btn {
+    padding: 0.6rem 1.5rem;
+    font-size: clamp(0.85rem, 2vw, 0.95rem);
+    font-weight: 600;
+    font-family: inherit;
+    background: var(--color-primary);
+    color: white;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+
+  .quiz-restart-btn:hover {
+    background: var(--color-primary-hover);
+    transform: translateY(-1px);
+  }
+
+  /* ====== 分享面板 ====== */
+  .share-panel {
+    background: var(--color-bg-secondary);
+    border-radius: 16px;
+    padding: 1.25rem;
+    margin-top: 0.5rem;
+  }
+
+  @media (min-width: 640px) {
+    .share-panel {
+      padding: 1.5rem;
+    }
+  }
+
+  .share-panel-title {
+    text-align: center;
+    font-size: clamp(0.85rem, 2vw, 0.92rem);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    margin: 0 0 0.75rem;
+  }
+
+  .share-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .share-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.55rem 1rem;
+    font-size: clamp(0.8rem, 1.8vw, 0.875rem);
+    font-weight: 500;
+    font-family: inherit;
+    background: var(--color-card-bg);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    white-space: nowrap;
+  }
+
+  .share-btn:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    transform: translateY(-1px);
+  }
+
+  .share-btn-primary {
+    background: linear-gradient(135deg, var(--color-primary), #d4a373);
+    color: white;
+    border: none;
+    font-weight: 600;
+    padding: 0.55rem 1.25rem;
+  }
+
+  .share-btn-primary:hover {
+    color: white;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(199, 125, 141, 0.3);
+  }
+
+  .share-btn.copied {
+    border-color: #10b981;
+    color: #10b981;
+  }
+
+  .share-btn-primary.copied {
+    background: #10b981;
+    color: white;
+  }
+
+  .share-icon {
+    font-size: 1em;
+    line-height: 1;
+  }
+</style>

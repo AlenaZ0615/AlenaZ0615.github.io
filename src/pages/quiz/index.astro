@@ -1,0 +1,180 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { quizzes } from "../../data/quizzes/index";
+
+const siteUrl = Astro.site?.origin || Astro.url.origin;
+---
+
+<BaseLayout title="趣味测试" description="女性话题趣味测试合集——穿越古今，发现你与哪位杰出女性最像。" wide>
+  <div class="quiz-hub">
+    <section class="hub-header">
+      <div class="hub-badge">✨ 趣味测试</div>
+      <h1 class="hub-title">
+        探索<span class="gradient-text">她力量</span>，发现你自己
+      </h1>
+      <p class="hub-desc">
+        轻松有趣的选择题，没有对错，只有共鸣。<br />
+        测测你的性格里藏着哪位女性的影子。
+      </p>
+    </section>
+
+    <section class="hub-grid">
+      {
+        quizzes.map((quiz) => (
+          <a href={`/quiz/${quiz.slug}/`} class="quiz-card" style={`--card-color:${quiz.coverColor}`}>
+            <div class="quiz-card-emoji">{quiz.emoji}</div>
+            <h3 class="quiz-card-title">{quiz.title}</h3>
+            <p class="quiz-card-desc">{quiz.subtitle.slice(0, 60)}{quiz.subtitle.length > 60 ? "…" : ""}</p>
+            <span class="quiz-card-action">开始测试 →</span>
+          </a>
+        ))
+      }
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .quiz-hub {
+    width: 95%;
+    margin: 0 auto;
+    padding: 1rem 0;
+  }
+
+  @media (min-width: 640px) {
+    .quiz-hub {
+      width: 90%;
+    }
+  }
+
+  @media (min-width: 640px) {
+    .quiz-hub {
+      padding: 2rem 0;
+    }
+  }
+
+  .hub-header {
+    text-align: center;
+    padding: 2rem 0;
+  }
+
+  @media (min-width: 640px) {
+    .hub-header {
+      padding: 3rem 0 2rem;
+    }
+  }
+
+  .hub-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    color: white;
+    padding: 0.3rem 1.2rem;
+    border-radius: 20px;
+    font-size: clamp(0.8rem, 2vw, 0.9rem);
+    font-weight: 600;
+    margin-bottom: 1.2rem;
+    letter-spacing: 0.05em;
+  }
+
+  .hub-title {
+    font-size: clamp(1.4rem, 4vw, 2.2rem);
+    margin-bottom: 0.75rem;
+    line-height: 1.4;
+  }
+
+  :global(.gradient-text) {
+    background: linear-gradient(135deg, var(--color-primary), #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hub-desc {
+    color: var(--color-text-secondary);
+    font-size: clamp(0.85rem, 1.5vw, 1.05rem);
+    max-width: 95%;
+    margin: 0 auto;
+    line-height: 1.8;
+  }
+
+  .hub-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding: 0 0.5rem 2rem;
+  }
+
+  @media (min-width: 500px) {
+    .hub-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .hub-grid {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+    }
+  }
+
+  .quiz-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 1.75rem 1.25rem;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    text-decoration: none;
+    color: var(--color-text);
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .quiz-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--card-color);
+  }
+
+  .quiz-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    border-color: var(--card-color);
+  }
+
+  .quiz-card-emoji {
+    font-size: 2.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .quiz-card-title {
+    font-size: clamp(1rem, 2.5vw, 1.15rem);
+    margin-bottom: 0.4rem;
+    line-height: 1.4;
+  }
+
+  .quiz-card-desc {
+    font-size: 0.82rem;
+    color: var(--color-text-secondary);
+    line-height: 1.6;
+    margin-bottom: 1rem;
+  }
+
+  .quiz-card-action {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--card-color);
+    transition: transform 0.2s ease;
+  }
+
+  .quiz-card:hover .quiz-card-action {
+    transform: translateX(4px);
+  }
+</style>

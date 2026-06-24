@@ -1,0 +1,23 @@
+{
+  "name": "astro-blog",
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/check": "^0.9.4",
+    "@astrojs/rss": "^4.0.11",
+    "@astrojs/sitemap": "^3.3.0",
+    "astro": "^5.3.0",
+    "sharp": "^0.33.5",
+    "typescript": "^5.7.0",
+    "vfile": "^6.0.3"
+  },
+  "devDependencies": {
+    "oniguruma-to-es": "^4.3.6"
+  }
+}

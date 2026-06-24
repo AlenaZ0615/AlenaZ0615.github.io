@@ -1,0 +1,464 @@
+---
+// 搜索弹窗组件 - 全站通用，基于静态 JSON 索引
+---
+
+<div id="search-modal" class="search-overlay" style="display:none;">
+  <div class="search-container">
+    <div class="search-header">
+      <input
+        type="text"
+        id="search-input"
+        class="search-input"
+        placeholder="搜索文章标题、描述、标签..."
+        autocomplete="off"
+        autofocus
+      />
+      <button id="search-close" class="search-close" aria-label="关闭搜索">✕</button>
+    </div>
+    <div id="search-results" class="search-results">
+      <p class="search-hint">支持中文分词 · 相关度排序</p>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  // ====== 搜索数据缓存 ======
+  let searchData = null;
+  let searchPromise = null;
+
+  function loadSearchData() {
+    if (searchData) return Promise.resolve(searchData);
+    if (searchPromise) return searchPromise;
+    searchPromise = fetch("/search-index.json")
+      .then((res) => res.json())
+      .then((data) => {
+        searchData = data;
+        searchPromise = null;
+        return data;
+      })
+      .catch(() => {
+        searchPromise = null;
+        return [];
+      });
+    return searchPromise;
+  }
+
+  // ====== 智能分词 ======
+  function tokenize(query) {
+    const raw = query.toLowerCase().trim();
+    if (!raw) return [];
+
+    const tokens = [];
+    // 按空格和标点切割
+    const segments = raw.split(/[\s,，、。！？：；""''「」【】《》\.!\?:;]+/).filter(Boolean);
+
+    for (const seg of segments) {
+      tokens.push(seg);
+      // 中文片段：拆成单字 + 二字词（bigram），确保搜"女人"也能匹配只含"女"的文章
+      if (/[\u4e00-\u9fff]/.test(seg)) {
+        // 单字拆分（长度≥2 时才需要；长度=1 时 seg 本身就是单字，已在上面 push）
+        if (seg.length >= 2) {
+          for (let i = 0; i < seg.length; i++) {
+            tokens.push(seg[i]);
+          }
+        }
+        // 二字词（bigram）
+        if (seg.length >= 2) {
+          for (let i = 0; i <= seg.length - 2; i++) {
+            tokens.push(seg.substring(i, i + 2));
+          }
+        }
+      }
+    }
+
+    // 去重，且过滤纯英文/数字的单字符
+    return [...new Set(tokens)].filter(
+      (t) => t.length > 1 || /[\u4e00-\u9fff]/.test(t)
+    );
+  }
+
+  // ====== 相关度评分搜索 ======
+  function search(query, data) {
+    const keywords = tokenize(query);
+    if (keywords.length === 0) return [];
+
+    const scored = data.map((item) => {
+      let score = 0;
+      const title = item.title.toLowerCase();
+      const desc = item.description.toLowerCase();
+      const tagStr = item.tags.join(" ").toLowerCase();
+
+      for (const kw of keywords) {
+        // 标题完全匹配（最高权重）
+        if (title === kw) score += 50;
+        // 标题包含
+        else if (title.includes(kw)) score += 15;
+        // 标题逐词命中加分
+        else {
+          for (const tw of title.split(/[\s,，、]+/)) {
+            if (tw.includes(kw)) score += 6;
+          }
+        }
+
+        // 标签匹配
+        for (const tag of item.tags) {
+          const t = tag.toLowerCase();
+          if (t === kw) score += 8;
+          else if (t.includes(kw)) score += 4;
+        }
+
+        // 描述匹配
+        if (desc.includes(kw)) score += 3;
+        // 描述逐词匹配（额外微调）
+        else {
+          for (const dw of desc.split(/[\s,，、]+/)) {
+            if (dw.includes(kw)) score += 1;
+          }
+        }
+      }
+
+      return { ...item, score };
+    });
+
+    return scored
+      .filter((r) => r.score > 0)
+      .sort((a, b) => b.score - a.score);
+  }
+
+  // ====== 高亮关键词 ======
+  function highlight(text, query) {
+    const keywords = tokenize(query).sort((a, b) => b.length - a.length);
+    if (keywords.length === 0) return escapeHtml(text);
+    // 用统一占位符替换，避免关键词互相重叠
+    const placeholder = "\u0000";
+    const pattern = keywords.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    const regex = new RegExp(`(${pattern})`, "gi");
+    return escapeHtml(text).replace(regex, (match) => `<mark class="search-highlight">${match}</mark>`);
+  }
+
+  function escapeHtml(str) {
+    const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
+    return str.replace(/[&<>"']/g, (c) => map[c]);
+  }
+
+  // ====== 初始化 ======
+  function initSearch() {
+    const modal = document.getElementById("search-modal");
+    const input = document.getElementById("search-input");
+    const results = document.getElementById("search-results");
+    const closeBtn = document.getElementById("search-close");
+    const searchLink = document.getElementById("search-trigger");
+
+    if (!modal || !input || !results) return;
+
+    let loaded = false;
+
+    function openSearch() {
+      modal.style.display = "flex";
+      document.body.style.overflow = "hidden";
+      // 首次打开时加载索引
+      if (!loaded) {
+        results.innerHTML = '<p class="search-hint">正在加载搜索索引...</p>';
+        loadSearchData().then(() => {
+          loaded = true;
+          results.innerHTML = '<p class="search-hint">支持中文分词 · 相关度排序</p>';
+          input.focus();
+        });
+      }
+      setTimeout(() => input.focus(), 100);
+    }
+
+    function closeSearch() {
+      modal.style.display = "none";
+      document.body.style.overflow = "";
+      input.value = "";
+      results.innerHTML = '<p class="search-hint">支持中文分词 · 相关度排序</p>';
+    }
+
+    if (searchLink) {
+      searchLink.addEventListener("click", (e) => {
+        e.preventDefault();
+        openSearch();
+      });
+    }
+
+    closeBtn?.addEventListener("click", closeSearch);
+    modal?.addEventListener("click", (e) => {
+      if (e.target === modal) closeSearch();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal.style.display !== "none") closeSearch();
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+        e.preventDefault();
+        openSearch();
+      }
+    });
+
+    // ====== 输入搜索 ======
+    input.addEventListener("input", () => {
+      const query = input.value.trim();
+      if (!query) {
+        results.innerHTML = '<p class="search-hint">支持中文分词 · 相关度排序</p>';
+        return;
+      }
+
+      if (!searchData) {
+        results.innerHTML = '<p class="search-hint">索引加载中，请稍候...</p>';
+        return;
+      }
+
+      const matched = search(query, searchData);
+
+      if (matched.length === 0) {
+        results.innerHTML = '<p class="search-empty">没有找到匹配的文章 😢</p>';
+        return;
+      }
+
+      results.innerHTML = matched
+        .slice(0, 20) // 最多显示 20 条
+        .map(
+          (item) => `
+          <a href="${item.url}" class="search-result-item">
+            <div class="search-result-title">${highlight(item.title, query)}</div>
+            <div class="search-result-desc">${highlight(item.description, query)}</div>
+            <div class="search-result-meta">
+              <span>${item.date}</span>
+              ${item.tags.length ? `<span class="search-result-tags">${item.tags.slice(0, 3).join(" · ")}</span>` : ""}
+              <span class="search-score" title="相关度">${item.score}</span>
+            </div>
+          </a>
+        `
+        )
+        .join("");
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", initSearch);
+  document.addEventListener("astro:page-load", initSearch);
+</script>
+
+<style is:global>
+  .search-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 200;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 10vh 1rem 0;
+    backdrop-filter: blur(4px);
+  }
+
+  @media (min-width: 640px) {
+    .search-overlay {
+      padding: 15vh 0 0;
+    }
+  }
+
+  .search-container {
+    width: 100%;
+    max-width: 560px;
+    background-color: var(--color-card-bg);
+    border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  @media (min-width: 640px) {
+    .search-container {
+      max-height: 70vh;
+    }
+  }
+
+  .search-header {
+    display: flex;
+    align-items: center;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  @media (min-width: 640px) {
+    .search-header {
+      padding: 0.75rem 1rem;
+    }
+  }
+
+  .search-input {
+    flex: 1;
+    border: none;
+    outline: none;
+    font-size: clamp(1rem, 2.5vw, 1.1rem);
+    background: transparent;
+    color: var(--color-text);
+    padding: 0.25rem 0;
+  }
+
+  .search-input::placeholder {
+    color: var(--color-text-secondary);
+  }
+
+  .search-close {
+    background: none;
+    border: none;
+    font-size: 1.25rem;
+    cursor: pointer;
+    color: var(--color-text-secondary);
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius);
+    transition: all 0.2s ease;
+  }
+
+  .search-close:hover {
+    background-color: var(--color-bg-secondary);
+    color: var(--color-text);
+  }
+
+  .search-results {
+    overflow-y: auto;
+    padding: 0.35rem;
+    flex: 1;
+  }
+
+  @media (min-width: 640px) {
+    .search-results {
+      padding: 0.5rem;
+    }
+  }
+
+  .search-hint {
+    text-align: center;
+    color: var(--color-text-secondary);
+    padding: 1.5rem;
+    font-size: clamp(0.85rem, 2vw, 0.95rem);
+  }
+
+  @media (min-width: 640px) {
+    .search-hint {
+      padding: 2rem;
+    }
+  }
+
+  .search-empty {
+    text-align: center;
+    color: var(--color-text-secondary);
+    padding: 1.5rem;
+    font-size: clamp(0.9rem, 2vw, 1rem);
+  }
+
+  @media (min-width: 640px) {
+    .search-empty {
+      padding: 2rem;
+    }
+  }
+
+  .search-result-item {
+    display: block;
+    padding: 0.75rem 0.75rem;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+    border-bottom: 1px dashed var(--color-border);
+  }
+
+  .search-result-item:last-child {
+    border-bottom: none;
+  }
+
+  @media (min-width: 640px) {
+    .search-result-item {
+      padding: 0.9rem 1rem;
+    }
+  }
+
+  .search-result-item:hover {
+    background-color: var(--color-bg-secondary);
+  }
+
+  .search-result-title {
+    font-weight: 700;
+    color: #111;
+    font-size: clamp(0.92rem, 2vw, 1rem);
+    margin-bottom: 0.25rem;
+    line-height: 1.4;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .search-result-title {
+      color: #e8e8ed;
+    }
+  }
+
+  .search-result-desc {
+    color: #999;
+    font-size: clamp(0.73rem, 1.6vw, 0.78rem);
+    margin-bottom: 0.3rem;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .search-result-desc {
+      color: #7a7a85;
+    }
+  }
+
+  .search-result-meta {
+    font-size: clamp(0.68rem, 1.4vw, 0.73rem);
+    color: #bbb;
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .search-result-meta {
+      color: #5a5a66;
+    }
+  }
+
+  @media (min-width: 640px) {
+    .search-result-meta {
+      gap: 0.75rem;
+    }
+  }
+
+  .search-result-tags {
+    color: var(--color-primary);
+    font-size: clamp(0.66rem, 1.4vw, 0.72rem);
+  }
+
+  .search-score {
+    margin-left: auto;
+    font-size: 0.65rem;
+    color: #ccc;
+    font-weight: 500;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .search-score {
+      color: #555;
+    }
+  }
+
+  .search-highlight {
+    background-color: #fef08a;
+    color: #1a1a2e;
+    border-radius: 2px;
+    padding: 0 2px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .search-highlight {
+      background-color: #854d0e;
+      color: #fef9c3;
+    }
+  }
+</style>

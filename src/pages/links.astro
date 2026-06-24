@@ -1,0 +1,387 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getCollection } from "astro:content";
+
+const allLinks = await getCollection("links");
+
+const categories = [
+  { key: "全部", label: "全部", emoji: "" },
+  { key: "官方组织", label: "官方组织", emoji: "🏛️" },
+  { key: "法律维权", label: "法律维权", emoji: "⚖️" },
+  { key: "性别媒体", label: "性别媒体", emoji: "📰" },
+  { key: "身心健康", label: "身心健康", emoji: "❤️" },
+  { key: "学术/数据", label: "学术/数据", emoji: "📚" },
+  { key: "社区/社群", label: "社区/社群", emoji: "🌐" },
+] as const;
+
+// isFeatured 优先排序
+const sortedLinks = allLinks.sort((a, b) => {
+  if (a.data.isFeatured && !b.data.isFeatured) return -1;
+  if (!a.data.isFeatured && b.data.isFeatured) return 1;
+  return 0;
+});
+---
+
+<BaseLayout title="女性友好导航" description="精选女性权益相关资源链接 — 官方组织、法律维权、性别媒体、身心健康、学术/数据、社区/社群">
+  <section class="links-hero">
+    <h1 class="links-title">她·导航</h1>
+    <p class="links-desc">
+      精选女性权益相关资源链接，涵盖官方组织、法律维权、性别媒体、身心健康、学术/数据与社区/社群。
+    </p>
+  </section>
+
+  <!-- 分类筛选标签 -->
+  <div class="filter-bar" id="filterBar">
+    {
+      categories.map((cat, i) => (
+        <button
+          class={`filter-chip ${i === 0 ? "active" : ""}`}
+          data-category={cat.key}
+          title={cat.emoji ? `${cat.emoji} ${cat.label}` : cat.label}
+        >
+          <span class="chip-emoji">{cat.emoji}</span>
+          {cat.label}
+        </button>
+      ))
+    }
+  </div>
+
+  <!-- 链接卡片网格 -->
+  <div class="links-grid" id="linksGrid">
+    {
+      sortedLinks.map((link) => {
+        const statusLabel = link.data.status;
+        const statusClass = statusLabel === "推荐" ? "status-rec" : statusLabel === "热门" ? "status-hot" : "status-new";
+        return (
+          <div class="link-card" data-category={link.data.category}>
+            <div class="link-card-top">
+              <span class="link-logo">{link.data.logo || "🔗"}</span>
+              <div class="link-tags">
+                <span class="link-category-tag">{link.data.category}</span>
+                {link.data.isFeatured && <span class="link-featured">精选</span>}
+                {statusLabel && <span class={`link-status ${statusClass}`}>{statusLabel}</span>}
+              </div>
+            </div>
+
+            <h3 class="link-name">{link.data.title}</h3>
+            <p class="link-desc">{link.data.description}</p>
+
+            {link.data.reason && (
+              <p class="link-reason">
+                <span class="reason-icon">💡</span>
+                {link.data.reason}
+              </p>
+            )}
+
+            {link.data.url.startsWith("http") ? (
+              <a href={link.data.url} target="_blank" rel="noopener noreferrer" class="link-visit-btn">
+                访问网站 →
+              </a>
+            ) : link.data.url.startsWith("tel:") ? (
+              <a href={link.data.url} class="link-visit-btn">
+                {link.data.url.replace("tel:", "")} 📞
+              </a>
+            ) : (
+              <span class="link-visit-btn link-visit-btn--info">
+                查看详情
+              </span>
+            )}
+          </div>
+        );
+      })
+    }
+  </div>
+</BaseLayout>
+
+<style>
+  .links-hero {
+    text-align: center;
+    padding: 2rem 0 1.5rem;
+  }
+
+  @media (min-width: 640px) {
+    .links-hero {
+      padding: 3rem 0 2rem;
+    }
+  }
+
+  .links-title {
+    font-size: clamp(1.6rem, 5vw, 2.25rem);
+    font-weight: 800;
+    color: var(--color-text);
+    margin-bottom: 0.5rem;
+  }
+
+  .links-desc {
+    font-size: clamp(0.88rem, 2vw, 1rem);
+    color: var(--color-text-secondary);
+    line-height: 1.7;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  /* ====== 筛选栏 ====== */
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+  }
+
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.4em 1em;
+    font-size: 0.82rem;
+    font-weight: 500;
+    border: 1px solid var(--color-border);
+    border-radius: 20px;
+    background: var(--color-card-bg);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+  }
+
+  .chip-emoji {
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  .filter-chip:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+
+  .filter-chip.active {
+    background: var(--color-primary);
+    color: #fff;
+    border-color: var(--color-primary);
+  }
+
+  /* ====== 卡片网格 ====== */
+  .links-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding-bottom: 2rem;
+  }
+
+  @media (min-width: 540px) {
+    .links-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .links-grid {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+    }
+  }
+
+  /* ====== 单张卡片 ====== */
+  .link-card {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    transition: all 0.3s ease;
+    box-shadow: var(--shadow);
+  }
+
+  .link-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--color-primary);
+  }
+
+  .link-card-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .link-logo {
+    font-size: 1.8rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .link-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding-top: 0.15rem;
+  }
+
+  .link-category-tag {
+    font-size: 0.7rem;
+    padding: 0.15em 0.55em;
+    border-radius: 8px;
+    background: var(--color-bg-secondary);
+    color: var(--color-text-secondary);
+    border: 1px solid var(--color-border);
+  }
+
+  .link-featured {
+    font-size: 0.7rem;
+    padding: 0.15em 0.55em;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    color: #fff;
+  }
+
+  .link-status {
+    font-size: 0.7rem;
+    padding: 0.15em 0.55em;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+
+  .status-rec {
+    background: #fef3c7;
+    color: #92400e;
+  }
+
+  .status-hot {
+    background: #fce7f3;
+    color: #be185d;
+  }
+
+  .status-new {
+    background: #d1fae5;
+    color: #065f46;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .status-rec {
+      background: rgba(251, 191, 36, 0.15);
+      color: #fbbf24;
+    }
+
+    .status-hot {
+      background: rgba(236, 72, 153, 0.15);
+      color: #f472b6;
+    }
+
+    .status-new {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+    }
+  }
+
+  .link-name {
+    font-size: clamp(0.95rem, 2.5vw, 1.05rem);
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+    color: var(--color-text);
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .link-desc {
+    font-size: 0.82rem;
+    color: var(--color-text-secondary);
+    line-height: 1.6;
+    margin-bottom: 0.75rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    flex: 1;
+  }
+
+  .link-reason {
+    font-size: 0.78rem;
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--color-primary) 25%, transparent);
+    border-radius: 8px;
+    padding: 0.5rem 0.65rem;
+    margin-bottom: 0.85rem;
+    line-height: 1.5;
+  }
+
+  .reason-icon {
+    margin-right: 0.25rem;
+  }
+
+  .link-visit-btn {
+    display: block;
+    text-align: center;
+    padding: 0.55rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #fff;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
+    border-radius: 10px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    margin-top: auto;
+  }
+
+  .link-visit-btn:hover {
+    opacity: 0.9;
+    transform: scale(1.02);
+    color: #fff;
+  }
+
+  .link-visit-btn--info {
+    background: var(--color-bg-secondary);
+    color: var(--color-text-secondary);
+    border: 1px dashed var(--color-border);
+    cursor: default;
+    font-weight: 500;
+  }
+
+  .link-visit-btn--info:hover {
+    opacity: 1;
+    transform: none;
+    color: var(--color-text-secondary);
+  }
+
+  /* 隐藏非选中分类的卡片 */
+  .link-card.hidden {
+    display: none;
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    var filterBar = document.getElementById("filterBar");
+    var cards = document.querySelectorAll(".link-card");
+    var chips = filterBar.querySelectorAll(".filter-chip");
+
+    if (!filterBar || !cards.length) return;
+
+    filterBar.addEventListener("click", function (e) {
+      var btn = e.target.closest(".filter-chip");
+      if (!btn) return;
+
+      var cat = btn.dataset.category;
+
+      // 更新激活态
+      chips.forEach(function (c) {
+        c.classList.toggle("active", c === btn);
+      });
+
+      // 显示/隐藏
+      cards.forEach(function (card) {
+        if (!cat || cat === "全部" || card.dataset.category === cat) {
+          card.classList.remove("hidden");
+        } else {
+          card.classList.add("hidden");
+        }
+      });
+    });
+  })();
+</script>

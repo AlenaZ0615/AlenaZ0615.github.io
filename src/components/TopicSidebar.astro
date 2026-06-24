@@ -1,0 +1,217 @@
+---
+import type { CollectionEntry } from "astro:content";
+
+export interface Props {
+  posts: CollectionEntry<"blog">[];
+  currentTag: string;
+  currentSlug?: string;
+}
+
+const { posts, currentTag, currentSlug } = Astro.props;
+
+// 按 subgroup 分组
+interface Group {
+  name: string;
+  posts: typeof posts;
+}
+
+const groups: Group[] = [];
+const ungroupedPosts: typeof posts = [];
+
+if (posts.some((p) => p.data.subgroup)) {
+  // 有 subgroup 的文章才分组
+  const groupMap = new Map<string, typeof posts>();
+  posts.forEach((p) => {
+    if (p.data.subgroup) {
+      if (!groupMap.has(p.data.subgroup)) {
+        groupMap.set(p.data.subgroup, []);
+      }
+      groupMap.get(p.data.subgroup)!.push(p);
+    } else {
+      ungroupedPosts.push(p);
+    }
+  });
+  groupMap.forEach((groupPosts, name) => {
+    groups.push({ name, posts: groupPosts });
+  });
+} else {
+  // 没有 subgroup，全部放入"全部文章"
+  ungroupedPosts.push(...posts);
+}
+
+const hasGroups = groups.length > 0;
+---
+
+<nav class="topic-sidebar">
+  <details open class="sidebar-details">
+    <summary class="sidebar-title">
+      <span class="sidebar-icon">📂</span>
+      <span>{currentTag}</span>
+      <span class="sidebar-count">{posts.length}</span>
+    </summary>
+
+    <div class="sidebar-inner">
+      {
+        hasGroups && groups.map((group) => (
+          <div class="sidebar-group">
+            <div class="sidebar-group-title">{group.name}</div>
+            <ul class="sidebar-list">
+              {group.posts.map((post) => {
+                const isActive = post.id === currentSlug;
+                return (
+                  <li class={`sidebar-item ${isActive ? "active" : ""}`}>
+                    <a href={`/blog/${post.id}/`} class="sidebar-link">
+                      {post.data.title}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))
+      }
+
+      {
+        ungroupedPosts.length > 0 && (
+          <div class="sidebar-group">
+            {hasGroups && <div class="sidebar-group-title">其他</div>}
+            <ul class="sidebar-list">
+              {ungroupedPosts.map((post) => {
+                const isActive = post.id === currentSlug;
+                return (
+                  <li class={`sidebar-item ${isActive ? "active" : ""}`}>
+                    <a href={`/blog/${post.id}/`} class="sidebar-link">
+                      {post.data.title}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )
+      }
+    </div>
+  </details>
+
+  <div class="sidebar-back">
+    <a href="/" class="back-link">← 返回首页</a>
+  </div>
+</nav>
+
+<style>
+  .topic-sidebar {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .sidebar-details {
+    border: none;
+  }
+
+  .sidebar-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.85rem 1rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    color: var(--color-text);
+    background: var(--color-bg-secondary);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .sidebar-title::-webkit-details-marker {
+    display: none;
+  }
+
+  .sidebar-icon {
+    font-size: 1rem;
+  }
+
+  .sidebar-count {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+    background: var(--color-bg);
+    padding: 0.1em 0.55em;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+
+  .sidebar-inner {
+    padding: 0.5rem 0;
+    max-height: 55vh;
+    overflow-y: auto;
+  }
+
+  /* 分组标题 */
+  .sidebar-group {
+    margin-bottom: 0.25rem;
+  }
+
+  .sidebar-group-title {
+    padding: 0.5rem 1rem 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .sidebar-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .sidebar-item {
+    margin: 0;
+  }
+
+  .sidebar-link {
+    display: block;
+    padding: 0.45rem 1rem 0.45rem 1.4rem;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    border-left: 3px solid transparent;
+    transition: all 0.2s ease;
+    line-height: 1.5;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidebar-link:hover {
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+    border-left-color: var(--color-primary);
+  }
+
+  .sidebar-item.active .sidebar-link {
+    color: var(--color-primary);
+    font-weight: 600;
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+    border-left-color: var(--color-primary);
+  }
+
+  /* 返回链接 */
+  .sidebar-back {
+    padding: 0.6rem 1rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .back-link {
+    font-size: 0.82rem;
+    color: var(--color-text-secondary);
+    font-weight: 500;
+  }
+
+  .back-link:hover {
+    color: var(--color-primary);
+  }
+</style>

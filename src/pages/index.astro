@@ -1,0 +1,577 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { getCollection } from "astro:content";
+
+const allPosts = await getCollection("blog", ({ data }) => !data.draft);
+
+// 模块定义：图标、名称、描述、主标签
+interface ModuleInfo {
+  icon: string;
+  name: string;
+  desc: string;
+  tags: string[];
+  color: string;
+}
+
+const modules: ModuleInfo[] = [
+  {
+    icon: "📋",
+    name: "她·记录",
+    desc: "追踪中国女性权益相关政策、社会事件与数据，记录当下正在发生的改变与争议。",
+    tags: ["政策解读", "社会事件", "数据看板"],
+    color: "#b43a3a",
+  },
+  {
+    icon: "👤",
+    name: "她·群像",
+    desc: "记录中国女性的真实经历与生活图景，关注各行各业女性的挣扎与奋斗。",
+    tags: ["女性故事", "杰出女性"],
+    color: "#7c3aed",
+  },
+  {
+    icon: "⚖️",
+    name: "她·维权",
+    desc: "关注中国女性权益法律与政策，普及维权知识，追踪立法动态与司法实践。",
+    tags: ["女性权利", "维权普法"],
+    color: "#2563eb",
+  },
+  {
+    icon: "💚",
+    name: "她·身心",
+    desc: "关注中国女性身心健康与生理知识科普，倡导身体自主、心理边界与科学认知。",
+    tags: ["月经科普", "女性健康", "心理边界"],
+    color: "#0891b2",
+  },
+  {
+    icon: "👁️",
+    name: "她·视角",
+    desc: "以中国立场审视文化与社会现象，解读影视、热点背后的性别叙事，记录品牌歧视事件。",
+    tags: ["文化观察", "品牌歧视"],
+    color: "#c77d8d",
+  },
+  {
+    icon: "🌍",
+    name: "她·镜鉴",
+    desc: "放眼国际女性运动与性别平等实践，以国际经验为镜，观照中国女权发展。",
+    tags: ["国际运动", "国外女性"],
+    color: "#059669",
+  },
+];
+
+// 计算每个模块的文章总数（去重：一篇文章有多个同模块标签只计一次）
+function getModuleCount(mod: ModuleInfo): number {
+  const tagSet = new Set(mod.tags);
+  return allPosts.filter((post) =>
+    post.data.tags.some((tag) => tagSet.has(tag))
+  ).length;
+}
+
+// 精选文章轮播：取最新的 6 篇（如果有 heroImage 的优先）
+const carouselPosts = allPosts
+  .sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime())
+  .slice(0, 6);
+
+// 轮播配色（与模块卡片色对应，按文章主题匹配）
+const carouselColors = [
+  { bg: "linear-gradient(135deg, #c77d8d 0%, #e8b4c2 50%, #f5d0d9 100%)", emoji: "🔍" },
+  { bg: "linear-gradient(135deg, #2563eb 0%, #60a5fa 50%, #93c5fd 100%)", emoji: "⚖️" },
+  { bg: "linear-gradient(135deg, #7c3aed 0%, #a78bfa 50%, #c4b5fd 100%)", emoji: "⭐" },
+  { bg: "linear-gradient(135deg, #059669 0%, #34d399 50%, #6ee7b7 100%)", emoji: "🌍" },
+  { bg: "linear-gradient(135deg, #db2777 0%, #f472b6 50%, #f9a8d4 100%)", emoji: "📊" },
+  { bg: "linear-gradient(135deg, #0891b2 0%, #22d3ee 50%, #67e8f9 100%)", emoji: "💪" },
+];
+---
+
+<BaseLayout title="首页" description="中国女权观察 — 关注中国女性权益发展、法律维权、身心健康与文化观察" wide>
+  <!-- 轮播图 -->
+  <section class="carousel-section" id="carousel">
+    <div class="carousel-track" id="carouselTrack">
+      {carouselPosts.map((post, i) => {
+        const color = carouselColors[i % carouselColors.length];
+        const firstTag = post.data.tags[0] || "";
+        return (
+          <div class="carousel-slide">
+            <a href={`/blog/${post.id}/`} class="slide-card" style={`--slide-bg: ${color.bg}`}>
+              <div class="slide-badge">精选推荐</div>
+              <div class="slide-emoji">{color.emoji}</div>
+              <div class="slide-content">
+                {firstTag && <span class="slide-tag">{firstTag}</span>}
+                <h2 class="slide-title">{post.data.title}</h2>
+                <p class="slide-desc">{post.data.description}</p>
+                <div class="slide-footer">
+                  <time class="slide-date">
+                    {post.data.pubDate.toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}
+                  </time>
+                  <span class="slide-arrow">阅读全文 →</span>
+                </div>
+              </div>
+            </a>
+          </div>
+        );
+      })}
+    </div>
+
+    <!-- 导航按钮 -->
+    <button class="carousel-btn carousel-prev" id="carouselPrev" aria-label="上一张">‹</button>
+    <button class="carousel-btn carousel-next" id="carouselNext" aria-label="下一张">›</button>
+
+    <!-- 圆点指示器 -->
+    <div class="carousel-dots" id="carouselDots">
+      {carouselPosts.map((_, i) => (
+        <button class={`carousel-dot ${i === 0 ? "active" : ""}`} data-index={i} aria-label={`第 ${i + 1} 张`}></button>
+      ))}
+    </div>
+  </section>
+
+  <section class="hero">
+    <h1 class="hero-title">
+      关注中国女性，看见<span class="gradient-text">她力量</span>
+    </h1>
+    <p class="hero-subtitle">
+      聚焦中国女权发展，记录权益进步，科普法律知识。<br />
+      以国际视野为镜，推动中国女性走向更平等的未来。
+    </p>
+  </section>
+
+  <section class="modules">
+    {
+      modules.map((mod) => {
+        const count = getModuleCount(mod);
+        const mainTag = mod.tags[0];
+        return (
+          <a href={`/tags/${mainTag}/`} class={`module-card ${count === 0 ? "empty" : ""}`} style={`--mod-color: ${mod.color}`}>
+            <span class="module-card-icon">{mod.icon}</span>
+            <h2 class="module-card-name">{mod.name}</h2>
+            <p class="module-card-desc">{mod.desc}</p>
+            <span class="module-card-arrow">{count > 0 ? `${count} 篇 · 进入 →` : "即将上线"}</span>
+          </a>
+        );
+      })
+    }
+  </section>
+</BaseLayout>
+
+<style>
+  /* ====== Hero ====== */
+  .hero {
+    text-align: center;
+    padding: 2rem 0 1.5rem;
+  }
+
+  @media (min-width: 640px) {
+    .hero {
+      padding: 3rem 0 2rem;
+    }
+  }
+
+  .hero-title {
+    font-size: clamp(1.6rem, 5vw, 2.25rem);
+    margin-bottom: 0.6rem;
+    font-weight: 800;
+    color: var(--color-text);
+  }
+
+  .gradient-text {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(0.9rem, 2.2vw, 1.05rem);
+    color: var(--color-text-secondary);
+    line-height: 1.7;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  /* ====== 轮播 ====== */
+  .carousel-section {
+    position: relative;
+    width: 100vw;
+    margin: -2rem calc(-50vw + 50%) 1.5rem;
+    overflow: hidden;
+  }
+
+  @media (min-width: 640px) {
+    .carousel-section {
+      margin-bottom: 2rem;
+    }
+  }
+
+  .carousel-track {
+    display: flex;
+    transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    will-change: transform;
+  }
+
+  .carousel-slide {
+    flex: 0 0 100%;
+    min-width: 100%;
+  }
+
+  .slide-card {
+    display: block;
+    text-decoration: none;
+    color: #fff;
+    padding: 2rem 1.5rem;
+    background: var(--slide-bg);
+    position: relative;
+    overflow: hidden;
+    min-height: 200px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  @media (min-width: 640px) {
+    .slide-card {
+      padding: 3rem 2.5rem;
+      min-height: 260px;
+    }
+  }
+
+  .slide-card:hover {
+    box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.08);
+  }
+
+  .slide-badge {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    font-size: 0.72rem;
+    background: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(6px);
+    padding: 0.2em 0.7em;
+    border-radius: 12px;
+    letter-spacing: 0.03em;
+  }
+
+  @media (min-width: 640px) {
+    .slide-badge {
+      top: 18px;
+      right: 18px;
+      font-size: 0.78rem;
+    }
+  }
+
+  .slide-emoji {
+    font-size: 3rem;
+    margin-bottom: 0.75rem;
+    line-height: 1;
+  }
+
+  @media (min-width: 640px) {
+    .slide-emoji {
+      font-size: 3.5rem;
+    }
+  }
+
+  .slide-content {
+    position: relative;
+    z-index: 1;
+  }
+
+  .slide-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    background: rgba(255, 255, 255, 0.25);
+    padding: 0.15em 0.65em;
+    border-radius: 10px;
+    margin-bottom: 0.5rem;
+  }
+
+  .slide-title {
+    font-size: clamp(1.15rem, 3.5vw, 1.45rem);
+    font-weight: 800;
+    margin-bottom: 0.4rem;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .slide-desc {
+    font-size: clamp(0.82rem, 2vw, 0.92rem);
+    opacity: 0.9;
+    line-height: 1.55;
+    margin-bottom: 1rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .slide-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .slide-date {
+    font-size: 0.78rem;
+    opacity: 0.8;
+    font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  }
+
+  .slide-arrow {
+    font-size: 0.88rem;
+    font-weight: 700;
+    transition: transform 0.2s ease;
+  }
+
+  .slide-card:hover .slide-arrow {
+    transform: translateX(4px);
+  }
+
+  /* 导航按钮 */
+  .carousel-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 38px;
+    height: 38px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(4px);
+    color: #333;
+    font-size: 1.4rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    transition: all 0.2s ease;
+    line-height: 1;
+    padding: 0;
+  }
+
+  .carousel-btn:hover {
+    background: #fff;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  }
+
+  .carousel-prev { left: 10px; }
+  .carousel-next { right: 10px; }
+
+  @media (min-width: 640px) {
+    .carousel-btn {
+      width: 44px;
+      height: 44px;
+      font-size: 1.6rem;
+    }
+    .carousel-prev { left: 14px; }
+    .carousel-next { right: 14px; }
+  }
+
+  /* 圆点指示器 */
+  .carousel-dots {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.85rem;
+  }
+
+  .carousel-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: none;
+    background: var(--color-border);
+    cursor: pointer;
+    padding: 0;
+    transition: all 0.3s ease;
+  }
+
+  .carousel-dot.active {
+    background: var(--color-primary);
+    width: 24px;
+    border-radius: 4px;
+  }
+
+  /* ====== 模块卡片网格 ====== */
+  .modules {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding: 1.5rem 0 1rem;
+  }
+
+  @media (min-width: 500px) {
+    .modules {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .modules {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+    }
+  }
+
+  /* ====== 模块卡片 ====== */
+  .module-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 1.75rem 1.25rem;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    text-decoration: none;
+    color: var(--color-text);
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .module-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--mod-color);
+  }
+
+  .module-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    border-color: var(--mod-color);
+  }
+
+  .module-card.empty {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .module-card.empty::before {
+    background: var(--color-border);
+  }
+
+  .module-card.empty:hover {
+    transform: none;
+    box-shadow: var(--shadow);
+    border-color: var(--color-border);
+  }
+
+  .module-card-icon {
+    font-size: 2.5rem;
+    margin-bottom: 0.75rem;
+    line-height: 1;
+  }
+
+  .module-card-name {
+    font-size: clamp(1rem, 2.5vw, 1.15rem);
+    margin-bottom: 0.4rem;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .module-card-desc {
+    font-size: 0.82rem;
+    color: var(--color-text-secondary);
+    line-height: 1.6;
+    margin-bottom: 1rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .module-card-arrow {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--mod-color);
+    transition: transform 0.2s ease;
+  }
+
+  .module-card:hover .module-card-arrow {
+    transform: translateX(4px);
+  }
+
+  .module-card.empty .module-card-arrow {
+    color: var(--color-text-secondary);
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    var track = document.getElementById("carouselTrack");
+    var prevBtn = document.getElementById("carouselPrev");
+    var nextBtn = document.getElementById("carouselNext");
+    var dots = document.querySelectorAll("#carouselDots .carousel-dot");
+
+    if (!track || !prevBtn || !nextBtn || !dots.length) return;
+
+    var total = dots.length;
+    var current = 0;
+    var interval;
+
+    function goTo(index) {
+      if (index < 0) index = total - 1;
+      if (index >= total) index = 0;
+      current = index;
+      track.style.transform = "translateX(-" + current * 100 + "%)";
+      dots.forEach(function (d, i) {
+        d.classList.toggle("active", i === current);
+      });
+    }
+
+    function next() { goTo(current + 1); }
+    function prev() { goTo(current - 1); }
+
+    function startAuto() {
+      stopAuto();
+      interval = setInterval(next, 4500);
+    }
+
+    function stopAuto() {
+      if (interval) { clearInterval(interval); interval = null; }
+    }
+
+    nextBtn.addEventListener("click", function () { next(); startAuto(); });
+    prevBtn.addEventListener("click", function () { prev(); startAuto(); });
+
+    dots.forEach(function (dot) {
+      dot.addEventListener("click", function () {
+        var idx = parseInt(dot.getAttribute("data-index") || "0", 10);
+        goTo(idx);
+        startAuto();
+      });
+    });
+
+    // 悬停暂停
+    var carousel = document.getElementById("carousel");
+    if (carousel) {
+      carousel.addEventListener("mouseenter", stopAuto);
+      carousel.addEventListener("mouseleave", startAuto);
+    }
+
+    // 触摸滑动
+    var touchStartX = 0;
+    var touchEndX = 0;
+    track.addEventListener("touchstart", function (e) {
+      touchStartX = e.touches[0].clientX;
+    });
+    track.addEventListener("touchend", function (e) {
+      touchEndX = e.changedTouches[0].clientX;
+      var diff = touchStartX - touchEndX;
+      if (Math.abs(diff) > 40) {
+        if (diff > 0) next();
+        else prev();
+        startAuto();
+      }
+    });
+
+    startAuto();
+  })();
+</script>

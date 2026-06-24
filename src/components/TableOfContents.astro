@@ -1,0 +1,88 @@
+---
+export interface Props {
+  headings: { depth: number; slug: string; text: string }[];
+}
+
+const { headings } = Astro.props;
+// 只取 h2 和 h3
+const filteredHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+---
+
+{
+  filteredHeadings.length > 0 && (
+    <nav class="toc">
+      <details open>
+        <summary class="toc-title">📑 目录</summary>
+        <ul class="toc-list">
+          {filteredHeadings.map((heading) => (
+            <li class={`toc-item toc-depth-${heading.depth}`}>
+              <a href={`#${heading.slug}`} class="toc-link">
+                {heading.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </nav>
+  )
+}
+
+<style>
+  .toc {
+    background-color: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: 1rem 1rem;
+  }
+
+  .toc-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    color: var(--color-text);
+    margin-bottom: 0.5rem;
+  }
+
+  .toc-title::-webkit-details-marker {
+    display: none;
+  }
+
+  .toc-list {
+    list-style: none;
+    margin-top: 0.25rem;
+    padding: 0;
+  }
+
+  .toc-item {
+    margin-bottom: 0;
+    line-height: 1.6;
+  }
+
+  .toc-depth-3 {
+    padding-left: 0.75rem;
+  }
+
+  .toc-link {
+    color: var(--color-text-secondary);
+    font-size: 0.82rem;
+    text-decoration: none;
+    transition: color 0.2s ease;
+    display: block;
+    padding: 0.2rem 0;
+    border-left: 2px solid transparent;
+    padding-left: 0.6rem;
+  }
+
+  .toc-link:hover {
+    color: var(--color-primary);
+    border-left-color: var(--color-primary);
+  }
+
+  /* 高亮当前可见标题 */
+  .toc-link:global(.active) {
+    color: var(--color-primary);
+    border-left-color: var(--color-primary);
+  }
+</style>

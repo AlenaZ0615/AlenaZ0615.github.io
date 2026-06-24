@@ -1,0 +1,147 @@
+---
+export interface Props {
+  currentPage: number;
+  totalPages: number;
+  baseUrl: string;
+}
+
+const { currentPage, totalPages, baseUrl } = Astro.props;
+
+if (totalPages <= 1) return null;
+
+const pages = [];
+const maxVisible = 5;
+
+let start = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+let end = Math.min(totalPages, start + maxVisible - 1);
+if (end - start + 1 < maxVisible) {
+  start = Math.max(1, end - maxVisible + 1);
+}
+
+for (let i = start; i <= end; i++) {
+  pages.push(i);
+}
+---
+
+<nav class="pagination" aria-label="分页导航">
+  {
+    currentPage > 1 ? (
+      <a href={currentPage === 2 ? baseUrl : `${baseUrl}page/${currentPage - 1}/`} class="page-btn prev">
+        ← 上一页
+      </a>
+    ) : (
+      <span class="page-btn prev disabled">← 上一页</span>
+    )
+  }
+
+  <div class="page-numbers">
+    {pages.map((p) => (
+      <a
+        href={p === 1 ? baseUrl : `${baseUrl}page/${p}/`}
+        class={`page-num ${p === currentPage ? "active" : ""}`}
+        aria-current={p === currentPage ? "page" : undefined}
+      >
+        {p}
+      </a>
+    ))}
+  </div>
+
+  {
+    currentPage < totalPages ? (
+      <a href={`${baseUrl}page/${currentPage + 1}/`} class="page-btn next">
+        下一页 →
+      </a>
+    ) : (
+      <span class="page-btn next disabled">下一页 →</span>
+    )
+  }
+</nav>
+
+<style>
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    margin-top: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  @media (min-width: 640px) {
+    .pagination {
+      gap: 0.5rem;
+      margin-top: 2rem;
+    }
+  }
+
+  .page-btn {
+    padding: 0.4rem 0.75rem;
+    border-radius: var(--radius);
+    font-size: clamp(0.82rem, 2vw, 0.9rem);
+    font-weight: 500;
+    border: 1px solid var(--color-border);
+    transition: all 0.2s ease;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  @media (min-width: 640px) {
+    .page-btn {
+      padding: 0.5rem 1rem;
+    }
+  }
+
+  .page-btn:hover:not(.disabled) {
+    background-color: var(--color-primary);
+    color: white;
+    border-color: var(--color-primary);
+  }
+
+  .page-btn.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .page-numbers {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  @media (min-width: 640px) {
+    .page-numbers {
+      gap: 0.35rem;
+    }
+  }
+
+  .page-num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius);
+    font-size: clamp(0.82rem, 2vw, 0.9rem);
+    font-weight: 500;
+    border: 1px solid var(--color-border);
+    transition: all 0.2s ease;
+    color: var(--color-text);
+    text-decoration: none;
+  }
+
+  @media (min-width: 640px) {
+    .page-num {
+      width: 36px;
+      height: 36px;
+    }
+  }
+
+  .page-num:hover {
+    background-color: var(--color-bg-secondary);
+  }
+
+  .page-num.active {
+    background-color: var(--color-primary);
+    color: white;
+    border-color: var(--color-primary);
+  }
+</style>

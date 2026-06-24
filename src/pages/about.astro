@@ -1,0 +1,136 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="关于" description="关于 HerStory · 她的故事">
+  <article class="about-page">
+    <h1 class="about-title">
+      关于 <span class="gradient-text">HerStory</span>
+    </h1>
+
+    <div class="about-content">
+      <section>
+        <h2>🌱 我们的初衷</h2>
+        <p>
+          "历史"在英文中是 <strong>History</strong>——His Story（他的故事）。
+          但历史同样由无数女性书写，她们的贡献不该被遗忘。
+        </p>
+        <p>
+          <strong>HerStory · 她的故事</strong> 是一个致力于女性科普的公益平台。
+          我们希望通过系统化的内容，让更多人了解女性的历史贡献、权利发展、艺术成就和身心健康。
+        </p>
+      </section>
+
+      <section>
+        <h2>📚 内容方向</h2>
+        <ul>
+          <li><strong>杰出女性：</strong>介绍历史上和当代各领域的杰出女性人物</li>
+          <li><strong>女性权利：</strong>梳理女性权利斗争的发展历程</li>
+          <li><strong>艺术文化：</strong>推荐与女性相关的音乐剧、书籍、影视作品</li>
+          <li><strong>生理健康：</strong>普及女性生理常识与健康知识</li>
+          <li><strong>社会事件：</strong>关注性别不平等事件，推动社会进步</li>
+          <li><strong>维权指南：</strong>提供实用的维权途径与法律知识</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>💡 我们的理念</h2>
+        <p>
+          知识即力量。我们相信，通过客观、专业、温暖的科普内容，
+          可以帮助更多人建立性别平等意识，理解女性面临的真实困境，
+          并最终推动一个更加公平的社会。
+        </p>
+      </section>
+
+      <section>
+        <h2>📬 联系我们</h2>
+        <p>
+          如果你有好的选题建议、投稿意向，或发现了内容错误，欢迎通过以下方式联系我们：
+        </p>
+        <ul>
+          <li>📧 邮箱：<a href="mailto:hello@herstory.space">hello@herstory.space</a></li>
+          <li>🔗 投稿合作：欢迎发送邮件说明来意</li>
+        </ul>
+      </section>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .about-page {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 1rem 0;
+  }
+
+  @media (min-width: 640px) {
+    .about-page {
+      padding: 2rem 0;
+    }
+  }
+
+  .about-title {
+    font-size: clamp(1.5rem, 5vw, 2.5rem);
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+
+  @media (min-width: 640px) {
+    .about-title {
+      margin-bottom: 3rem;
+    }
+  }
+
+  .gradient-text {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .about-content section {
+    margin-bottom: 1.5rem;
+  }
+
+  @media (min-width: 640px) {
+    .about-content section {
+      margin-bottom: 2rem;
+    }
+  }
+
+  .about-content h2 {
+    font-size: clamp(1.15rem, 3vw, 1.4rem);
+    margin-bottom: 0.5rem;
+    color: var(--color-primary);
+  }
+
+  @media (min-width: 640px) {
+    .about-content h2 {
+      margin-bottom: 0.75rem;
+    }
+  }
+
+  .about-content p {
+    margin-bottom: 0.6rem;
+    color: var(--color-text-secondary);
+    line-height: 1.85;
+    font-size: clamp(0.9rem, 2vw, 1rem);
+  }
+
+  .about-content ul {
+    padding-left: 1.25rem;
+    color: var(--color-text-secondary);
+    line-height: 2;
+    font-size: clamp(0.9rem, 2vw, 1rem);
+  }
+
+  @media (min-width: 640px) {
+    .about-content ul {
+      padding-left: 1.5rem;
+    }
+  }
+
+  .about-content li {
+    margin-bottom: 0.25rem;
+  }
+</style>

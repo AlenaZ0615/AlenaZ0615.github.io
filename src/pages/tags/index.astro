@@ -1,0 +1,232 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getCollection } from "astro:content";
+
+const allPosts = await getCollection("blog", ({ data }) => !data.draft);
+
+const tagMap = new Map<string, number>();
+allPosts.forEach((post) => {
+  post.data.tags.forEach((tag: string) => {
+    tagMap.set(tag, (tagMap.get(tag) || 0) + 1);
+  });
+});
+const allTags = Array.from(tagMap.entries())
+  .sort((a, b) => b[1] - a[1]);
+
+const sorted = allPosts.sort(
+  (a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime()
+);
+---
+
+<BaseLayout title="归档" description="按标签筛选浏览全部文章">
+  <section class="archive-page">
+    <h1 class="page-title">归档</h1>
+
+    <!-- 标签按钮区 -->
+    <div class="tag-cloud" id="tagCloud">
+      <button class="tag-chip active" data-tag="">全部 ({allPosts.length})</button>
+      {allTags.map(([tag, count]) => (
+        <button class="tag-chip" data-tag={tag}>{tag} ({count})</button>
+      ))}
+    </div>
+
+    <!-- 文章列表 -->
+    <ul class="post-list" id="postList">
+      {sorted.map((post) => (
+        <li class="post-item" data-tags={JSON.stringify(post.data.tags)}>
+          <time class="post-date" datetime={post.data.pubDate.toISOString()}>
+            {post.data.pubDate.toLocaleDateString("zh-CN", {
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+            })}
+          </time>
+          <a href={`/blog/${post.id}/`} class="post-link">
+            {post.data.title}
+          </a>
+          <span class="post-tags">
+            {post.data.tags.map((t: string) => (
+              <button class="mini-tag" data-tag={t} type="button">{t}</button>
+            ))}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </section>
+</BaseLayout>
+
+<style>
+  .archive-page {
+    padding: 1rem 0;
+  }
+
+  @media (min-width: 640px) {
+    .archive-page {
+      padding: 2rem 0;
+    }
+  }
+
+  .page-title {
+    font-size: clamp(1.5rem, 5vw, 2rem);
+    text-align: center;
+    margin-bottom: 1.5rem;
+    background: linear-gradient(135deg, var(--color-primary), #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* ====== 标签按钮区 ====== */
+  .tag-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .tag-chip {
+    display: inline-block;
+    font-size: 0.82rem;
+    padding: 0.3em 0.85em;
+    border-radius: 20px;
+    border: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    background: var(--color-bg-secondary);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+    line-height: inherit;
+  }
+
+  .tag-chip:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+
+  .tag-chip.active {
+    color: #fff;
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+
+  .tag-chip.active:hover {
+    color: #fff;
+  }
+
+  /* ====== 文章列表 ====== */
+  .post-list {
+    list-style: none;
+    padding: 0;
+  }
+
+  .post-item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px dashed var(--color-border);
+    flex-wrap: wrap;
+    transition: opacity 0.2s ease;
+  }
+
+  .post-item.hidden {
+    display: none;
+  }
+
+  @media (min-width: 640px) {
+    .post-item {
+      padding: 0.7rem 0;
+      gap: 1rem;
+    }
+  }
+
+  .post-item:last-child {
+    border-bottom: none;
+  }
+
+  .post-date {
+    font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    font-size: clamp(0.75rem, 1.8vw, 0.85rem);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    min-width: 6rem;
+  }
+
+  .post-link {
+    flex: 1;
+    font-weight: 500;
+    color: var(--color-text);
+    text-decoration: none;
+    transition: color 0.2s ease;
+    font-size: clamp(0.9rem, 2vw, 1rem);
+  }
+
+  .post-link:hover {
+    color: var(--color-primary);
+  }
+
+  .post-tags {
+    display: flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .mini-tag {
+    font-size: 0.7rem;
+    color: var(--color-text-secondary);
+    background: var(--color-bg-secondary);
+    padding: 0.1em 0.5em;
+    border-radius: 10px;
+    border: 1px solid var(--color-border);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+    line-height: inherit;
+  }
+
+  .mini-tag:hover {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+</style>
+
+<script is:inline>
+  const tagCloud = document.getElementById("tagCloud");
+  const postList = document.getElementById("postList");
+  const items = postList.querySelectorAll(".post-item");
+  const chips = tagCloud.querySelectorAll(".tag-chip");
+
+  function filterByTag(tag) {
+    chips.forEach(function (c) {
+      c.classList.toggle("active", c.dataset.tag === tag);
+    });
+
+    if (!tag) {
+      items.forEach(function (item) { item.classList.remove("hidden"); });
+      return;
+    }
+
+    items.forEach(function (item) {
+      var tags = JSON.parse(item.dataset.tags || "[]");
+      item.classList.toggle("hidden", !tags.includes(tag));
+    });
+  }
+
+  tagCloud.addEventListener("click", function (e) {
+    var btn = e.target.closest(".tag-chip");
+    if (!btn) return;
+    e.preventDefault();
+    filterByTag(btn.dataset.tag || "");
+  });
+
+  postList.addEventListener("click", function (e) {
+    var btn = e.target.closest(".mini-tag");
+    if (!btn) return;
+    e.preventDefault();
+    filterByTag(btn.dataset.tag || "");
+  });
+</script>

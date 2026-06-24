@@ -1,0 +1,23 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import QuizEngine from "../../components/QuizEngine.astro";
+import { getQuizBySlug } from "../../data/quizzes/index";
+
+export async function getStaticPaths() {
+  const { quizzes } = await import("../../data/quizzes/index");
+  return quizzes.map((q) => ({ params: { slug: q.slug } }));
+}
+
+const { slug } = Astro.params;
+const quiz = getQuizBySlug(slug!);
+
+if (!quiz) {
+  return Astro.redirect("/quiz/");
+}
+
+const pageUrl = `${Astro.site?.origin || Astro.url.origin}/quiz/${slug}/`;
+---
+
+<BaseLayout title={quiz.title} description={quiz.description} wide>
+  <QuizEngine quiz={quiz} pageUrl={pageUrl} />
+</BaseLayout>
