@@ -1,0 +1,33 @@
+---
+export interface Props {
+  src?: string;
+  width?: number;
+  height?: number;
+  loop?: boolean;
+  autoplay?: boolean;
+  class?: string;
+  style?: string;
+}
+
+const {
+  src,
+  width = 200,
+  height = 200,
+  loop = true,
+  autoplay = true,
+  class: className = "",
+  style: extraStyle = "",
+} = Astro.props;
+---
+
+<lottie-player
+  src={src ?? ""}
+  mode="normal"
+  direction={1}
+  autoplay={autoplay}
+  loop={loop}
+  style={`width:${width}px;height:${height}px;${extraStyle}`}
+  class={className}
+  aria-hidden="true"
+>
+</lottie-player>

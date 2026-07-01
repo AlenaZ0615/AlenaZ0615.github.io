@@ -4,30 +4,83 @@ export interface Props {
 }
 
 const { headings } = Astro.props;
-// 只取 h2 和 h3
-const filteredHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+const filteredHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 4);
+
+interface HeadingNode {
+  depth: number;
+  slug: string;
+  text: string;
+  children: HeadingNode[];
+}
+
+/** 将扁平 headings 转成树形结构 */
+function buildTree(headings: typeof filteredHeadings): HeadingNode[] {
+  const root: HeadingNode = { depth: 1, slug: '', text: '', children: [] };
+  const stack: HeadingNode[] = [root];
+
+  for (const h of headings) {
+    const node: HeadingNode = { ...h, children: [] };
+    while (stack.length > 0 && stack[stack.length - 1].depth >= h.depth) {
+      stack.pop();
+    }
+    stack[stack.length - 1].children.push(node);
+    stack.push(node);
+  }
+
+  return root.children;
+}
+
+/** 递归渲染树为 HTML */
+function renderTree(nodes: HeadingNode[]): string {
+  if (nodes.length === 0) return '';
+  let html = '<ul class="toc-sublist">';
+  for (const node of nodes) {
+    const hasKids = node.children.length > 0;
+    html += `<li class="toc-item toc-depth-${node.depth} expanded">`;
+    html += `<div class="toc-row">`;
+    if (hasKids) {
+      html += `<button class="toc-toggle" aria-label="展开/折叠子目录" title="展开/折叠"></button>`;
+    }
+    html += `<a href="#${node.slug}" class="toc-link" title="${node.text.replace(/"/g, '&quot;')}">${node.text}</a>`;
+    html += `</div>`;
+    if (hasKids) {
+      html += renderTree(node.children);
+    }
+    html += '</li>';
+  }
+  html += '</ul>';
+  return html;
+}
+
+const tree = buildTree(filteredHeadings);
+const tocHTML = renderTree(tree);
 ---
 
 {
-  filteredHeadings.length > 0 && (
+  tree.length > 0 && (
     <nav class="toc">
       <details open>
         <summary class="toc-title">📑 目录</summary>
-        <ul class="toc-list">
-          {filteredHeadings.map((heading) => (
-            <li class={`toc-item toc-depth-${heading.depth}`}>
-              <a href={`#${heading.slug}`} class="toc-link">
-                {heading.text}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div class="toc-tree" set:html={tocHTML} />
       </details>
     </nav>
   )
 }
 
-<style>
+<script>
+  // 委托点击：点折叠按钮切换展开/收起
+  const tocTree = document.querySelector('.toc-tree');
+  tocTree?.addEventListener('click', (e: Event) => {
+    const toggle = (e.target as HTMLElement).closest('.toc-toggle');
+    if (!toggle) return;
+    e.preventDefault();
+    const item = toggle.closest('.toc-item') as HTMLElement | null;
+    item?.classList.toggle('expanded');
+  });
+</script>
+
+<!-- is:global 必须，因为 set:html 生成的元素没有 scoped data 属性 -->
+<style is:global>
   .toc {
     background-color: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
@@ -49,30 +102,87 @@ const filteredHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
     display: none;
   }
 
-  .toc-list {
+  /* ---------- 树形列表 ---------- */
+  .toc-sublist {
     list-style: none;
-    margin-top: 0.25rem;
+    margin: 0;
     padding: 0;
+    padding-left: 1.1rem;
+    overflow: hidden;
+    transition: max-height 0.3s ease, opacity 0.25s ease;
   }
 
-  .toc-item {
-    margin-bottom: 0;
-    line-height: 1.6;
+  /* 根列表不需要额外缩进 */
+  .toc-tree > .toc-sublist {
+    padding-left: 0;
   }
 
-  .toc-depth-3 {
-    padding-left: 0.75rem;
+  /* 收起：子列表隐藏 */
+  .toc-item:not(.expanded) > .toc-sublist {
+    max-height: 0 !important;
+    opacity: 0;
+    pointer-events: none;
   }
 
-  .toc-link {
+  /* 展开：子列表可见 */
+  .toc-item.expanded > .toc-sublist {
+    max-height: 3000px;
+    opacity: 1;
+  }
+
+  /* ---------- 每一行：按钮 + 链接 ---------- */
+  .toc-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  /* ---------- 折叠按钮 ---------- */
+  .toc-toggle {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
     color: var(--color-text-secondary);
-    font-size: 0.82rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.6rem;
+    line-height: 1;
+    border-radius: 3px;
+    transition: transform 0.2s, color 0.2s;
+  }
+
+  .toc-toggle::before {
+    content: '▸';
+  }
+
+  .toc-toggle:hover {
+    color: var(--color-primary);
+  }
+
+  /* 展开时箭头旋转 */
+  .toc-item.expanded > .toc-row .toc-toggle {
+    transform: rotate(90deg);
+  }
+
+  /* ---------- 标题链接 ---------- */
+  .toc-link {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-text-secondary);
     text-decoration: none;
-    transition: color 0.2s ease;
     display: block;
-    padding: 0.2rem 0;
+    padding: 0.25rem 0;
+    padding-left: 0.5rem;
     border-left: 2px solid transparent;
-    padding-left: 0.6rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.2s ease, border-color 0.2s ease;
   }
 
   .toc-link:hover {
@@ -80,9 +190,22 @@ const filteredHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
     border-left-color: var(--color-primary);
   }
 
-  /* 高亮当前可见标题 */
-  .toc-link:global(.active) {
+  .toc-link.active {
     color: var(--color-primary);
     border-left-color: var(--color-primary);
+  }
+
+  /* 层级越深，字号越小 */
+  .toc-depth-2 .toc-link {
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+
+  .toc-depth-3 .toc-link {
+    font-size: 0.79rem;
+  }
+
+  .toc-depth-4 .toc-link {
+    font-size: 0.73rem;
   }
 </style>

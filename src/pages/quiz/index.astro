@@ -35,50 +35,47 @@ const siteUrl = Astro.site?.origin || Astro.url.origin;
 
 <style>
   .quiz-hub {
-    width: 95%;
+    max-width: 960px;
     margin: 0 auto;
-    padding: 1rem 0;
+    padding: 1.5rem 1rem;
   }
 
   @media (min-width: 640px) {
     .quiz-hub {
-      width: 90%;
-    }
-  }
-
-  @media (min-width: 640px) {
-    .quiz-hub {
-      padding: 2rem 0;
+      padding: 2.5rem 1.5rem;
     }
   }
 
   .hub-header {
     text-align: center;
-    padding: 2rem 0;
+    padding: 1.5rem 0 2rem;
   }
 
   @media (min-width: 640px) {
     .hub-header {
-      padding: 3rem 0 2rem;
+      padding: 2.5rem 0 3rem;
     }
   }
 
   .hub-badge {
     display: inline-block;
-    background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+    background: linear-gradient(135deg, var(--color-primary), #e8795e);
     color: white;
-    padding: 0.3rem 1.2rem;
-    border-radius: 20px;
-    font-size: clamp(0.8rem, 2vw, 0.9rem);
-    font-weight: 600;
-    margin-bottom: 1.2rem;
-    letter-spacing: 0.05em;
+    padding: 0.35rem 1.4rem;
+    border-radius: 24px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    margin-bottom: 1.5rem;
+    letter-spacing: 0.06em;
+    box-shadow: 0 2px 10px rgba(199, 125, 141, 0.25);
   }
 
   .hub-title {
-    font-size: clamp(1.4rem, 4vw, 2.2rem);
-    margin-bottom: 0.75rem;
-    line-height: 1.4;
+    font-size: clamp(1.6rem, 5vw, 2.4rem);
+    margin-bottom: 1rem;
+    line-height: 1.35;
+    font-weight: 800;
+    letter-spacing: -0.01em;
   }
 
   :global(.gradient-text) {
@@ -90,17 +87,17 @@ const siteUrl = Astro.site?.origin || Astro.url.origin;
 
   .hub-desc {
     color: var(--color-text-secondary);
-    font-size: clamp(0.85rem, 1.5vw, 1.05rem);
-    max-width: 95%;
+    font-size: 1.1rem;
+    max-width: 480px;
     margin: 0 auto;
-    line-height: 1.8;
+    line-height: 1.85;
   }
 
   .hub-grid {
     display: grid;
     grid-template-columns: 1fr;
     gap: 1rem;
-    padding: 0 0.5rem 2rem;
+    padding: 0 0 2rem;
   }
 
   @media (min-width: 500px) {
@@ -122,13 +119,13 @@ const siteUrl = Astro.site?.origin || Astro.url.origin;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    padding: 1.75rem 1.25rem;
+    padding: 2rem 1.5rem;
     background: var(--color-card-bg);
-    border: 1px solid var(--color-border);
-    border-radius: 16px;
+    border: 1.5px solid var(--color-border);
+    border-radius: 20px;
     text-decoration: none;
     color: var(--color-text);
-    transition: all 0.3s ease;
+    transition: all 0.35s ease;
     position: relative;
     overflow: hidden;
   }
@@ -139,39 +136,66 @@ const siteUrl = Astro.site?.origin || Astro.url.origin;
     top: 0;
     left: 0;
     right: 0;
-    height: 4px;
+    height: 5px;
     background: var(--card-color);
   }
 
+  .quiz-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, var(--card-color) 0%, transparent 60%);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+
   .quiz-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    transform: translateY(-6px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
     border-color: var(--card-color);
   }
 
+  .quiz-card:hover::after {
+    opacity: 0.05;
+  }
+
   .quiz-card-emoji {
-    font-size: 2.5rem;
-    margin-bottom: 0.75rem;
+    font-size: 3.2rem;
+    margin-bottom: 1rem;
+    position: relative;
+    z-index: 1;
+    transition: transform 0.35s ease;
+  }
+
+  .quiz-card:hover .quiz-card-emoji {
+    transform: scale(1.1);
   }
 
   .quiz-card-title {
-    font-size: clamp(1rem, 2.5vw, 1.15rem);
-    margin-bottom: 0.4rem;
+    font-size: 1.15rem;
+    margin-bottom: 0.6rem;
     line-height: 1.4;
+    font-weight: 700;
+    position: relative;
+    z-index: 1;
   }
 
   .quiz-card-desc {
-    font-size: 0.82rem;
+    font-size: 0.95rem;
     color: var(--color-text-secondary);
-    line-height: 1.6;
-    margin-bottom: 1rem;
+    line-height: 1.65;
+    margin-bottom: 1.25rem;
+    position: relative;
+    z-index: 1;
   }
 
   .quiz-card-action {
-    font-size: 0.85rem;
-    font-weight: 600;
+    font-size: 0.95rem;
+    font-weight: 700;
     color: var(--card-color);
-    transition: transform 0.2s ease;
+    transition: all 0.3s ease;
+    position: relative;
+    z-index: 1;
   }
 
   .quiz-card:hover .quiz-card-action {

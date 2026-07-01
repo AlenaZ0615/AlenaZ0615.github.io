@@ -1,62 +1,10 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import LottiePlayer from "../components/LottiePlayer.astro";
 import { getCollection } from "astro:content";
+import { modules, type ModuleInfo } from "../config";
 
 const allPosts = await getCollection("blog", ({ data }) => !data.draft);
-
-// 模块定义：图标、名称、描述、主标签
-interface ModuleInfo {
-  icon: string;
-  name: string;
-  desc: string;
-  tags: string[];
-  color: string;
-}
-
-const modules: ModuleInfo[] = [
-  {
-    icon: "📋",
-    name: "她·记录",
-    desc: "追踪中国女性权益相关政策、社会事件与数据，记录当下正在发生的改变与争议。",
-    tags: ["政策解读", "社会事件", "数据看板"],
-    color: "#b43a3a",
-  },
-  {
-    icon: "👤",
-    name: "她·群像",
-    desc: "记录中国女性的真实经历与生活图景，关注各行各业女性的挣扎与奋斗。",
-    tags: ["女性故事", "杰出女性"],
-    color: "#7c3aed",
-  },
-  {
-    icon: "⚖️",
-    name: "她·维权",
-    desc: "关注中国女性权益法律与政策，普及维权知识，追踪立法动态与司法实践。",
-    tags: ["女性权利", "维权普法"],
-    color: "#2563eb",
-  },
-  {
-    icon: "💚",
-    name: "她·身心",
-    desc: "关注中国女性身心健康与生理知识科普，倡导身体自主、心理边界与科学认知。",
-    tags: ["月经科普", "女性健康", "心理边界"],
-    color: "#0891b2",
-  },
-  {
-    icon: "👁️",
-    name: "她·视角",
-    desc: "以中国立场审视文化与社会现象，解读影视、热点背后的性别叙事，记录品牌歧视事件。",
-    tags: ["文化观察", "品牌歧视"],
-    color: "#c77d8d",
-  },
-  {
-    icon: "🌍",
-    name: "她·镜鉴",
-    desc: "放眼国际女性运动与性别平等实践，以国际经验为镜，观照中国女权发展。",
-    tags: ["国际运动", "国外女性"],
-    color: "#059669",
-  },
-];
 
 // 计算每个模块的文章总数（去重：一篇文章有多个同模块标签只计一次）
 function getModuleCount(mod: ModuleInfo): number {
@@ -124,6 +72,9 @@ const carouselColors = [
   </section>
 
   <section class="hero">
+    <div class="hero-deco">
+      <LottiePlayer src="/lottie/gentle-pulse.json" width={140} height={140} />
+    </div>
     <h1 class="hero-title">
       关注中国女性，看见<span class="gradient-text">她力量</span>
     </h1>
@@ -137,9 +88,8 @@ const carouselColors = [
     {
       modules.map((mod) => {
         const count = getModuleCount(mod);
-        const mainTag = mod.tags[0];
         return (
-          <a href={`/tags/${mainTag}/`} class={`module-card ${count === 0 ? "empty" : ""}`} style={`--mod-color: ${mod.color}`}>
+          <a href={`/modules/${mod.slug}/`} class={`module-card ${count === 0 ? "empty" : ""}`} style={`--mod-color: ${mod.color}`}>
             <span class="module-card-icon">{mod.icon}</span>
             <h2 class="module-card-name">{mod.name}</h2>
             <p class="module-card-desc">{mod.desc}</p>
@@ -156,6 +106,8 @@ const carouselColors = [
   .hero {
     text-align: center;
     padding: 2rem 0 1.5rem;
+    position: relative;
+    overflow: hidden;
   }
 
   @media (min-width: 640px) {
@@ -164,7 +116,19 @@ const carouselColors = [
     }
   }
 
+  .hero-deco {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    opacity: 1;
+    z-index: 0;
+  }
+
   .hero-title {
+    position: relative;
+    z-index: 1;
     font-size: clamp(1.6rem, 5vw, 2.25rem);
     margin-bottom: 0.6rem;
     font-weight: 800;

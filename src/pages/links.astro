@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import LottiePlayer from "../components/LottiePlayer.astro";
 import { getCollection } from "astro:content";
 
 const allLinks = await getCollection("links");
@@ -24,6 +25,9 @@ const sortedLinks = allLinks.sort((a, b) => {
 
 <BaseLayout title="女性友好导航" description="精选女性权益相关资源链接 — 官方组织、法律维权、性别媒体、身心健康、学术/数据、社区/社群">
   <section class="links-hero">
+    <div class="links-hero-deco">
+      <LottiePlayer src="/lottie/gentle-pulse.json" width={120} height={120} />
+    </div>
     <h1 class="links-title">她·导航</h1>
     <p class="links-desc">
       精选女性权益相关资源链接，涵盖官方组织、法律维权、性别媒体、身心健康、学术/数据与社区/社群。
@@ -97,6 +101,8 @@ const sortedLinks = allLinks.sort((a, b) => {
   .links-hero {
     text-align: center;
     padding: 2rem 0 1.5rem;
+    position: relative;
+    overflow: hidden;
   }
 
   @media (min-width: 640px) {
@@ -105,7 +111,19 @@ const sortedLinks = allLinks.sort((a, b) => {
     }
   }
 
+  .links-hero-deco {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    opacity: 0.9;
+    z-index: 0;
+  }
+
   .links-title {
+    position: relative;
+    z-index: 1;
     font-size: clamp(1.6rem, 5vw, 2.25rem);
     font-weight: 800;
     color: var(--color-text);

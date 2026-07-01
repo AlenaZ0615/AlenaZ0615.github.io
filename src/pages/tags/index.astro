@@ -1,15 +1,25 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getCollection } from "astro:content";
+import { modules } from "../../config";
 
 const allPosts = await getCollection("blog", ({ data }) => !data.draft);
 
+// 从实际文章标签统计
 const tagMap = new Map<string, number>();
 allPosts.forEach((post) => {
   post.data.tags.forEach((tag: string) => {
     tagMap.set(tag, (tagMap.get(tag) || 0) + 1);
   });
 });
+
+// 确保 config.ts 的模块标签也出现在列表里（尚无文章则计数为 0）
+modules.forEach((mod) => {
+  mod.tags.forEach((tag) => {
+    if (!tagMap.has(tag)) tagMap.set(tag, 0);
+  });
+});
+
 const allTags = Array.from(tagMap.entries())
   .sort((a, b) => b[1] - a[1]);
 

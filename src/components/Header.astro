@@ -1,5 +1,8 @@
 ---
 import SearchModal from "./SearchModal.astro";
+import { modules } from "../config";
+
+const currentPath = Astro.url?.pathname || "";
 ---
 
 <header class="site-header">
@@ -8,12 +11,39 @@ import SearchModal from "./SearchModal.astro";
       <span class="logo-icon">♀</span>
       <span class="logo-text">HerStory</span>
     </a>
-    <div class="nav-links">
-      <a href="/">首页</a>
-      <a href="/tags/">归档</a>
-      <a href="/links/">📎 友情链接</a>
+
+    <!-- 桌面端导航：6 模块下拉 + 其他链接 -->
+    <div class="nav-links" id="navLinks">
+      <a href="/" class={currentPath === "/" ? "active" : ""}>首页</a>
+      <a href="/tags/" class={currentPath.startsWith("/tags/") ? "active" : ""}>归档</a>
+      {modules.map((mod) => (
+        <div class="nav-dropdown">
+          <button class="nav-dropdown-btn" type="button">
+            {mod.name}
+            <span class="dropdown-arrow">▾</span>
+          </button>
+          <div class="nav-dropdown-menu">
+            <a
+              href={`/modules/${mod.slug}/`}
+              class={`nav-dropdown-item nav-dropdown-item-module${currentPath === `/modules/${mod.slug}/` ? " active" : ""}`}
+            >
+              {mod.name} 概览
+            </a>
+            <div class="nav-dropdown-divider"></div>
+            {mod.tags.map((tag) => (
+              <a
+                href={`/tags/${tag}/`}
+                class={`nav-dropdown-item${currentPath === `/tags/${tag}/` ? " active" : ""}`}
+              >
+                {tag}
+              </a>
+            ))}
+          </div>
+        </div>
+      ))}
       <a href="/quiz/" class="nav-highlight">趣味测试</a>
       <a href="/about">关于</a>
+      <a href="/links/">友情链接</a>
       <button id="search-trigger" class="search-btn" aria-label="搜索" title="搜索 (Ctrl+K)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
@@ -21,24 +51,74 @@ import SearchModal from "./SearchModal.astro";
         <span class="search-shortcut">⌘K</span>
       </button>
     </div>
+
+    <!-- 移动端汉堡按钮 -->
+    <button class="hamburger" id="hamburger" aria-label="菜单" type="button">
+      <span class="hamburger-line"></span>
+      <span class="hamburger-line"></span>
+      <span class="hamburger-line"></span>
+    </button>
   </nav>
+
+  <!-- 移动端遮罩（写在模板里保证样式生效） -->
+  <div class="mobile-overlay" id="mobileOverlay"></div>
+
+  <!-- 移动端侧滑菜单 -->
+  <div class="mobile-menu" id="mobileMenu">
+    <div class="mobile-menu-inner">
+      {modules.map((mod) => (
+        <div class="mobile-module">
+          <button class="mobile-module-btn" type="button">
+            <span class="mobile-module-icon">{mod.icon}</span>
+            <span class="mobile-module-name">{mod.name}</span>
+            <span class="mobile-module-arrow">▾</span>
+          </button>
+          <div class="mobile-module-tags">
+            <a
+              href={`/modules/${mod.slug}/`}
+              class={`mobile-tag-link mobile-tag-link-module${currentPath === `/modules/${mod.slug}/` ? " active" : ""}`}
+            >
+              {mod.name} 概览
+            </a>
+            <div class="mobile-divider"></div>
+            {mod.tags.map((tag) => (
+              <a
+                href={`/tags/${tag}/`}
+                class={`mobile-tag-link${currentPath === `/tags/${tag}/` ? " active" : ""}`}
+              >
+                {tag}
+              </a>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div class="mobile-links">
+        <a href="/" class="mobile-link">首页</a>
+        <a href="/tags/" class="mobile-link">归档</a>
+        <a href="/quiz/" class="mobile-link mobile-link-highlight">趣味测试</a>
+        <a href="/about" class="mobile-link">关于</a>
+        <a href="/links/" class="mobile-link">友情链接</a>
+      </div>
+    </div>
+  </div>
 </header>
 
 <SearchModal />
 
 <style>
+  /* ====== Header ====== */
   .site-header {
     position: sticky;
     top: 0;
     z-index: 100;
-    background-color: rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(12px);
+    background-color: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--color-border);
   }
 
   @media (prefers-color-scheme: dark) {
     .site-header {
-      background-color: rgba(15, 15, 26, 0.85);
+      background-color: rgba(15, 15, 26, 0.92);
     }
   }
 
@@ -59,6 +139,7 @@ import SearchModal from "./SearchModal.astro";
     }
   }
 
+  /* ====== Logo ====== */
   .logo {
     display: flex;
     align-items: center;
@@ -81,62 +162,167 @@ import SearchModal from "./SearchModal.astro";
     color: var(--color-primary);
   }
 
-  /* 手机端隐藏 logo 文字 */
   @media (max-width: 400px) {
-    .logo-text {
-      display: none;
+    .logo-text { display: none; }
+  }
+
+  /* ====== 桌面导航 ====== */
+  .nav-links {
+    display: none;
+    align-items: center;
+    gap: 0.15rem;
+  }
+
+  @media (min-width: 1024px) {
+    .nav-links {
+      display: flex;
     }
   }
 
-  .nav-links {
+  /* ====== 模块下拉按钮 ====== */
+  .nav-dropdown {
+    position: relative;
+  }
+
+  .nav-dropdown-btn {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.2rem;
+    padding: 0.35rem 0.55rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    background: none;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+    font-family: inherit;
   }
 
-  @media (min-width: 640px) {
-    .nav-links {
-      gap: 1.25rem;
+  .nav-dropdown-btn:hover {
+    color: var(--color-primary);
+    background: var(--color-bg-secondary);
+  }
+
+  .nav-dropdown.open > .nav-dropdown-btn {
+    color: var(--color-primary);
+    background: var(--color-bg-secondary);
+  }
+
+  .dropdown-arrow {
+    font-size: 0.65rem;
+    transition: transform 0.25s ease;
+  }
+
+  .nav-dropdown.open .dropdown-arrow {
+    transform: rotate(180deg);
+  }
+
+  /* ====== 下拉菜单 ====== */
+  .nav-dropdown-menu {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    min-width: 140px;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+    padding: 0.4rem;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s ease;
+    z-index: 110;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .nav-dropdown-menu {
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
     }
   }
 
-  /* 手机端隐藏部分导航链接 */
-  .nav-links a.nav-hide-mobile {
-    display: none;
+  .nav-dropdown.open > .nav-dropdown-menu,
+  .nav-dropdown:hover > .nav-dropdown-menu {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(2px);
   }
 
-  @media (min-width: 500px) {
-    .nav-links a.nav-hide-mobile {
-      display: inline;
-    }
+  .nav-dropdown-item {
+    display: block;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.82rem;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    border-radius: 6px;
+    white-space: nowrap;
+    transition: all 0.15s ease;
   }
 
-  .nav-links a {
-    font-size: clamp(0.82rem, 2vw, 0.95rem);
+  .nav-dropdown-item:hover {
+    color: var(--color-primary);
+    background: var(--color-bg-secondary);
+  }
+
+  .nav-dropdown-item.active {
+    color: var(--color-primary);
+    font-weight: 600;
+    background: var(--color-bg-secondary);
+  }
+
+  .nav-dropdown-item-module {
+    font-weight: 600;
+    color: var(--color-text) !important;
+  }
+
+  .nav-dropdown-item-module:hover {
+    color: var(--color-primary) !important;
+  }
+
+  .nav-dropdown-divider {
+    height: 1px;
+    background: var(--color-border);
+    margin: 0.25rem 0.5rem;
+  }
+
+  /* ====== 普通导航链接 ====== */
+  .nav-links > a {
+    font-size: 0.82rem;
     font-weight: 500;
     color: var(--color-text-secondary);
-    transition: color 0.2s ease;
+    padding: 0.35rem 0.55rem;
+    border-radius: 6px;
     white-space: nowrap;
+    transition: all 0.2s ease;
   }
 
-  .nav-links a:hover {
+  .nav-links > a:hover,
+  .nav-links > a.active {
     color: var(--color-primary);
+    background: var(--color-bg-secondary);
   }
 
   .nav-highlight {
     background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
     color: white !important;
-    padding: 0.25em 0.65em;
+    padding: 0.3em 0.7em !important;
     border-radius: 14px;
     font-weight: 600 !important;
+    font-size: 0.8rem !important;
   }
 
   .nav-highlight:hover {
     opacity: 0.9;
-    transform: scale(1.04);
     color: white !important;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-accent)) !important;
   }
 
+  /* ====== 搜索按钮 ====== */
   .search-btn {
     display: flex;
     align-items: center;
@@ -144,19 +330,13 @@ import SearchModal from "./SearchModal.astro";
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
     color: var(--color-text-secondary);
-    padding: 0.3rem 0.5rem;
+    padding: 0.35rem 0.6rem;
     border-radius: 6px;
     font-size: 0.82rem;
     cursor: pointer;
     transition: all 0.2s ease;
     flex-shrink: 0;
-  }
-
-  @media (min-width: 640px) {
-    .search-btn {
-      padding: 0.35rem 0.65rem;
-      font-size: 0.85rem;
-    }
+    margin-left: 0.3rem;
   }
 
   .search-btn:hover {
@@ -173,9 +353,306 @@ import SearchModal from "./SearchModal.astro";
     padding: 0 3px;
   }
 
-  @media (min-width: 640px) {
-    .search-shortcut {
-      display: inline;
+  @media (min-width: 1200px) {
+    .search-shortcut { display: inline; }
+  }
+
+  /* ====== 汉堡按钮（移动端） ====== */
+  .hamburger {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: var(--color-bg-secondary);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  @media (min-width: 1024px) {
+    .hamburger { display: none; }
+  }
+
+  .hamburger-line {
+    display: block;
+    width: 18px;
+    height: 2px;
+    background: var(--color-text);
+    border-radius: 2px;
+    transition: all 0.3s ease;
+  }
+
+  .hamburger.open .hamburger-line:nth-child(1) {
+    transform: translateY(6px) rotate(45deg);
+  }
+
+  .hamburger.open .hamburger-line:nth-child(2) {
+    opacity: 0;
+  }
+
+  .hamburger.open .hamburger-line:nth-child(3) {
+    transform: translateY(-6px) rotate(-45deg);
+  }
+
+  /* ====== 移动端遮罩 ====== */
+  .mobile-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 199;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s ease;
+  }
+
+  .mobile-overlay.open {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* ====== 移动端侧滑菜单 ====== */
+  .mobile-menu {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 300px;
+    max-width: 85vw;
+    height: 100vh;
+    height: 100dvh;
+    background: var(--color-card-bg);
+    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.15);
+    z-index: 200;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .mobile-menu {
+      box-shadow: -4px 0 20px rgba(0, 0, 0, 0.5);
     }
   }
+
+  .mobile-menu.open {
+    transform: translateX(0);
+  }
+
+  .mobile-menu-inner {
+    padding: 4rem 1.25rem 2rem;
+  }
+
+  /* ====== 移动端模块折叠 ====== */
+  .mobile-module {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .mobile-module-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.85rem 0.25rem;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--color-text);
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .mobile-module-icon {
+    font-size: 1.1rem;
+  }
+
+  .mobile-module-name {
+    flex: 1;
+  }
+
+  .mobile-module-arrow {
+    font-size: 0.7rem;
+    color: var(--color-text-secondary);
+    transition: transform 0.25s ease;
+  }
+
+  .mobile-module.open .mobile-module-arrow {
+    transform: rotate(180deg);
+  }
+
+  .mobile-module-tags {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+    padding-left: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .mobile-module.open .mobile-module-tags {
+    max-height: 300px;
+    padding-bottom: 0.6rem;
+  }
+
+  .mobile-tag-link {
+    display: block;
+    padding: 0.5rem 0.5rem;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+  }
+
+  .mobile-tag-link:hover,
+  .mobile-tag-link.active {
+    color: var(--color-primary);
+    background: var(--color-bg-secondary);
+  }
+
+  .mobile-tag-link.active {
+    font-weight: 600;
+  }
+
+  .mobile-tag-link-module {
+    font-weight: 600;
+    color: var(--color-text) !important;
+  }
+
+  .mobile-tag-link-module:hover,
+  .mobile-tag-link-module.active {
+    color: var(--color-primary) !important;
+    font-weight: 700;
+  }
+
+  .mobile-divider {
+    height: 1px;
+    background: var(--color-border);
+    margin: 0.2rem 0.5rem;
+  }
+
+  .mobile-links {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .mobile-link {
+    display: block;
+    padding: 0.65rem 0.25rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+  }
+
+  .mobile-link:hover {
+    color: var(--color-primary);
+  }
+
+  .mobile-link-highlight {
+    color: var(--color-primary) !important;
+    font-weight: 600;
+  }
 </style>
+
+<script is:inline>
+  (function() {
+    // 桌面端下拉菜单
+    var dropdowns = document.querySelectorAll('.nav-dropdown');
+    var navLinks = document.getElementById('navLinks');
+
+    function closeAllDesktop() {
+      dropdowns.forEach(function(dd) { dd.classList.remove('open'); });
+    }
+
+    if (navLinks) {
+      navLinks.addEventListener('click', function(e) {
+        var btn = e.target.closest('.nav-dropdown-btn');
+        if (!btn) {
+          closeAllDesktop();
+          return;
+        }
+        e.preventDefault();
+        var dd = btn.closest('.nav-dropdown');
+        if (!dd) return;
+        var wasOpen = dd.classList.contains('open');
+        closeAllDesktop();
+        if (!wasOpen) {
+          dd.classList.add('open');
+        }
+      });
+
+      // 点击外部关闭
+      document.addEventListener('click', function(e) {
+        if (!e.target.closest('.nav-dropdown')) {
+          closeAllDesktop();
+        }
+      });
+    }
+
+    // 移动端菜单
+    var hamburger = document.getElementById('hamburger');
+    var mobileMenu = document.getElementById('mobileMenu');
+    var overlay = document.getElementById('mobileOverlay');
+
+    function openMobile() {
+      if (hamburger) hamburger.classList.add('open');
+      if (mobileMenu) mobileMenu.classList.add('open');
+      if (overlay) overlay.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeMobile() {
+      if (hamburger) hamburger.classList.remove('open');
+      if (mobileMenu) mobileMenu.classList.remove('open');
+      if (overlay) overlay.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    if (hamburger) {
+      hamburger.addEventListener('click', function() {
+        if (hamburger.classList.contains('open')) {
+          closeMobile();
+        } else {
+          openMobile();
+        }
+      });
+    }
+
+    if (overlay) {
+      overlay.addEventListener('click', closeMobile);
+    }
+
+    // 移动端模块折叠
+    if (mobileMenu) {
+      mobileMenu.addEventListener('click', function(e) {
+        var btn = e.target.closest('.mobile-module-btn');
+        if (!btn) return;
+        e.preventDefault();
+        var mod = btn.closest('.mobile-module');
+        if (!mod) return;
+        mod.classList.toggle('open');
+      });
+
+      // 点击标签链接时自动关闭菜单
+      mobileMenu.addEventListener('click', function(e) {
+        if (e.target.closest('.mobile-tag-link') || e.target.closest('.mobile-link')) {
+          setTimeout(closeMobile, 150);
+        }
+      });
+    }
+  })();
+</script>

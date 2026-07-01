@@ -1,0 +1,419 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getCollection } from "astro:content";
+import { modules } from "../../config";
+
+export async function getStaticPaths() {
+  return modules.map((mod) => ({ params: { slug: mod.slug } }));
+}
+
+const { slug } = Astro.params;
+const mod = modules.find((m) => m.slug === slug);
+
+if (!mod) {
+  return Astro.redirect("/404");
+}
+
+const allPosts = await getCollection("blog", ({ data }) => !data.draft);
+
+// 计算每个子标签的文章数
+const tagSet = new Set(mod.tags);
+const tagCounts: Record<string, number> = {};
+mod.tags.forEach((tag) => {
+  tagCounts[tag] = allPosts.filter((post) =>
+    post.data.tags.includes(tag)
+  ).length;
+});
+
+const totalPosts = allPosts.filter((post) =>
+  post.data.tags.some((t) => tagSet.has(t))
+).length;
+
+// 获取该模块下最新几篇文章
+const recentPosts = allPosts
+  .filter((post) => post.data.tags.some((t) => tagSet.has(t)))
+  .sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime())
+  .slice(0, 4);
+---
+
+<BaseLayout title={mod.name} description={mod.desc} wide>
+  <section class="module-page">
+    <!-- 模块头部 -->
+    <div class="module-hero" style={`--mod-color: ${mod.color}`}>
+      <span class="module-hero-icon">{mod.icon}</span>
+      <h1 class="module-hero-title">{mod.name}</h1>
+      <p class="module-hero-desc">{mod.desc}</p>
+      <div class="module-hero-stats">
+        <span class="stat-badge">{totalPosts} 篇文章</span>
+        <span class="stat-badge">{mod.tags.length} 个方向</span>
+      </div>
+    </div>
+
+    <!-- 子标签卡片 -->
+    <div class="module-subtitle">选择你关注的方向</div>
+    <div class="tag-cards">
+      {mod.tags.map((tag) => {
+        const count = tagCounts[tag] || 0;
+        return (
+          <a href={`/tags/${tag}/`} class={`tag-card ${count === 0 ? "empty" : ""}`} style={`--mod-color: ${mod.color}`}>
+            <div class="tag-card-top"></div>
+            <div class="tag-card-body">
+              <h2 class="tag-card-name">{tag}</h2>
+              <span class="tag-card-count">{count > 0 ? `${count} 篇文章` : "即将上线"}</span>
+            </div>
+            <div class="tag-card-arrow">
+              <span>{count > 0 ? "浏览 →" : "敬请期待"}</span>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+
+    <!-- 最新文章预览 -->
+    {recentPosts.length > 0 && (
+      <div class="module-recent">
+        <h2 class="recent-title">最新文章</h2>
+        <ul class="recent-list">
+          {recentPosts.map((post) => (
+            <li class="recent-item">
+              <time class="recent-date" datetime={post.data.pubDate.toISOString()}>
+                {post.data.pubDate.toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}
+              </time>
+              <a href={`/blog/${post.id}/`} class="recent-link">{post.data.title}</a>
+              <span class="recent-tags">
+                {post.data.tags.map((t: string) => (
+                  <a href={`/tags/${t}/`} class="recent-mini-tag">{t}</a>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+
+    <!-- 返回 -->
+    <div class="back-nav">
+      <a href="/">← 返回首页</a>
+      <a href="/tags/" class="back-archive">查看全部归档 →</a>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .module-page {
+    padding: 1rem 0 2rem;
+  }
+
+  @media (min-width: 640px) {
+    .module-page {
+      padding: 1.5rem 0 2.5rem;
+    }
+  }
+
+  /* ====== 模块头部 ====== */
+  .module-hero {
+    text-align: center;
+    padding: 2rem 1rem;
+    background: color-mix(in srgb, var(--mod-color) 8%, var(--color-bg));
+    border: 1px solid color-mix(in srgb, var(--mod-color) 20%, var(--color-border));
+    border-radius: 20px;
+    margin-bottom: 2rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .module-hero::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: var(--mod-color);
+  }
+
+  @media (min-width: 640px) {
+    .module-hero {
+      padding: 3rem 2rem;
+    }
+  }
+
+  .module-hero-icon {
+    font-size: 3.5rem;
+    display: block;
+    margin-bottom: 0.75rem;
+    line-height: 1;
+  }
+
+  @media (min-width: 640px) {
+    .module-hero-icon {
+      font-size: 4rem;
+    }
+  }
+
+  .module-hero-title {
+    font-size: clamp(1.5rem, 5vw, 2rem);
+    font-weight: 800;
+    color: var(--mod-color);
+    margin-bottom: 0.5rem;
+  }
+
+  .module-hero-desc {
+    font-size: clamp(0.9rem, 2.2vw, 1.05rem);
+    color: var(--color-text-secondary);
+    max-width: 560px;
+    margin: 0 auto 1rem;
+    line-height: 1.7;
+  }
+
+  .module-hero-stats {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .stat-badge {
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 0.3em 0.9em;
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--mod-color) 12%, var(--color-bg-secondary));
+    color: var(--mod-color);
+  }
+
+  /* ====== 子标签卡片网格 ====== */
+  .module-subtitle {
+    text-align: center;
+    font-size: clamp(1rem, 2.5vw, 1.15rem);
+    font-weight: 700;
+    color: var(--color-text);
+    margin-bottom: 1.25rem;
+  }
+
+  .tag-cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+  }
+
+  @media (min-width: 500px) {
+    .tag-cards {
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1.25rem;
+    }
+  }
+
+  @media (min-width: 900px) {
+    .tag-cards {
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 1.5rem;
+    }
+  }
+
+  .tag-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    overflow: hidden;
+    text-decoration: none;
+    color: var(--color-text);
+    transition: all 0.3s ease;
+    position: relative;
+  }
+
+  .tag-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    border-color: var(--mod-color);
+  }
+
+  .tag-card.empty {
+    opacity: 0.55;
+  }
+
+  .tag-card.empty:hover {
+    transform: none;
+    box-shadow: var(--shadow);
+    border-color: var(--color-border);
+  }
+
+  .tag-card-top {
+    height: 6px;
+    background: var(--mod-color);
+  }
+
+  .tag-card.empty .tag-card-top {
+    background: var(--color-border);
+  }
+
+  .tag-card-body {
+    padding: 1.25rem 1.25rem 0.75rem;
+    text-align: center;
+    flex: 1;
+  }
+
+  .tag-card-name {
+    font-size: clamp(1.05rem, 2.5vw, 1.2rem);
+    font-weight: 700;
+    margin-bottom: 0.35rem;
+    line-height: 1.4;
+  }
+
+  .tag-card-count {
+    font-size: 0.82rem;
+    color: var(--color-text-secondary);
+  }
+
+  .tag-card-arrow {
+    text-align: center;
+    padding: 0.5rem 1.25rem 1.25rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--mod-color);
+  }
+
+  .tag-card.empty .tag-card-arrow {
+    color: var(--color-text-secondary);
+  }
+
+  .tag-card:hover .tag-card-arrow {
+    transform: translateX(2px);
+    display: inline-block;
+  }
+
+  /* ====== 最新文章 ====== */
+  .module-recent {
+    margin-bottom: 2rem;
+    padding: 1.5rem;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+  }
+
+  @media (min-width: 640px) {
+    .module-recent {
+      padding: 2rem;
+    }
+  }
+
+  .recent-title {
+    font-size: clamp(1.05rem, 2.5vw, 1.2rem);
+    font-weight: 700;
+    margin-bottom: 1rem;
+    color: var(--mod-color);
+    position: relative;
+    padding-left: 0.85em;
+  }
+
+  .recent-title::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 4px;
+    height: 1.1em;
+    background: var(--mod-color);
+    border-radius: 2px;
+  }
+
+  .recent-list {
+    list-style: none;
+    padding: 0;
+  }
+
+  .recent-item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px dashed var(--color-border);
+    flex-wrap: wrap;
+  }
+
+  @media (min-width: 640px) {
+    .recent-item {
+      gap: 1rem;
+      padding: 0.65rem 0;
+    }
+  }
+
+  .recent-item:last-child {
+    border-bottom: none;
+  }
+
+  .recent-date {
+    font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    font-size: clamp(0.75rem, 1.8vw, 0.82rem);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    min-width: 5.5rem;
+  }
+
+  .recent-link {
+    flex: 1;
+    font-weight: 500;
+    color: var(--color-text);
+    text-decoration: none;
+    transition: color 0.2s ease;
+    font-size: clamp(0.88rem, 2vw, 0.95rem);
+  }
+
+  .recent-link:hover {
+    color: var(--mod-color);
+  }
+
+  .recent-tags {
+    display: flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .recent-mini-tag {
+    font-size: 0.7rem;
+    color: var(--color-text-secondary);
+    background: var(--color-bg-secondary);
+    padding: 0.1em 0.5em;
+    border-radius: 10px;
+    border: 1px solid var(--color-border);
+    white-space: nowrap;
+    text-decoration: none;
+    transition: all 0.2s ease;
+  }
+
+  .recent-mini-tag:hover {
+    color: var(--mod-color);
+    border-color: var(--mod-color);
+  }
+
+  /* ====== 返回导航 ====== */
+  .back-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .back-nav a {
+    font-size: 0.9rem;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    transition: color 0.2s ease;
+    font-weight: 500;
+  }
+
+  .back-nav a:hover {
+    color: var(--color-primary);
+  }
+
+  .back-archive {
+    margin-left: auto;
+  }
+</style>
