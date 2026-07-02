@@ -1,5 +1,7 @@
 ---
 import type { CollectionEntry } from "astro:content";
+import { navOrder } from "../nav-order";
+import SidebarNode from "./SidebarNode.astro";
 
 export interface Props {
   posts: CollectionEntry<"blog">[];
@@ -8,38 +10,128 @@ export interface Props {
 }
 
 const { posts, currentTag, currentSlug } = Astro.props;
+const orderConfig = navOrder[currentTag] ?? null;
+const hasMultiLevel = orderConfig !== null;
 
-// 按 subgroup 分组
-interface Group {
+// ---- 树节点类型（纯数据，不含 JSX）----
+interface TreeNode {
+  key: string;
+  label: string;
+  posts: Array<{ id: string; title: string }>;
+  children: TreeNode[];
+}
+
+function trimTitle(title: string): string {
+  return title.replace(/^性转实验室\s*[·‧·]\s*/, "");
+}
+
+function makePostEntry(p: CollectionEntry<"blog">): { id: string; title: string } {
+  return { id: p.id, title: trimTitle(p.data.title) };
+}
+
+// ---- 构建多级树 ----
+function buildTree(postList: typeof posts, depth: number, levelOrder: string[][]): TreeNode[] {
+  const groups = new Map<string, typeof posts>();
+
+  for (const p of postList) {
+    const group = p.data.group as string[] | undefined;
+    const key = (group && group.length > depth) ? group[depth] : "";
+    const gk = key || "__leaf__";
+    if (!groups.has(gk)) groups.set(gk, []);
+    groups.get(gk)!.push(p);
+  }
+
+  const result: TreeNode[] = [];
+  const order = (levelOrder && levelOrder.length > depth) ? levelOrder[depth] : [];
+  const orderSet = new Set(order);
+
+  // 无分组键的文章（group 长度不够）→ 直接作为叶子
+  const leafItems = groups.get("__leaf__");
+  if (leafItems && leafItems.length > 0 && depth === 0) {
+    // 顶层叶子：不显示分组标签
+  }
+
+  for (const key of order) {
+    const items = groups.get(key);
+    if (!items || items.length === 0) continue;
+
+    const directItems = items.filter(p => {
+      const g = p.data.group as string[] | undefined;
+      return !g || g.length <= depth + 1;
+    });
+    const deeperItems = items.filter(p => {
+      const g = p.data.group as string[] | undefined;
+      return g && g.length > depth + 1;
+    });
+
+    const node: TreeNode = {
+      key,
+      label: key,
+      posts: directItems.map(makePostEntry),
+      children: deeperItems.length > 0
+        ? buildTree(deeperItems, depth + 1, levelOrder)
+        : [],
+    };
+    result.push(node);
+  }
+
+  // 未配置的键按字母排到末尾
+  const remaining = Array.from(groups.keys())
+    .filter(k => k !== "__leaf__" && !orderSet.has(k))
+    .sort();
+  for (const key of remaining) {
+    const items = groups.get(key)!;
+    const node: TreeNode = {
+      key,
+      label: key,
+      posts: items.map(makePostEntry),
+      children: [],
+    };
+    result.push(node);
+  }
+
+  return result;
+}
+
+// ---- 构建旧版简单分组（回退） ----
+interface SimpleGroup {
   name: string;
   posts: typeof posts;
 }
-
-const groups: Group[] = [];
+const simpleGroups: SimpleGroup[] = [];
 const ungroupedPosts: typeof posts = [];
 
-if (posts.some((p) => p.data.subgroup)) {
-  // 有 subgroup 的文章才分组
-  const groupMap = new Map<string, typeof posts>();
-  posts.forEach((p) => {
-    if (p.data.subgroup) {
-      if (!groupMap.has(p.data.subgroup)) {
-        groupMap.set(p.data.subgroup, []);
+if (!hasMultiLevel) {
+  if (posts.some((p) => p.data.subgroup)) {
+    const groupMap = new Map<string, typeof posts>();
+    posts.forEach((p) => {
+      if (p.data.subgroup) {
+        if (!groupMap.has(p.data.subgroup)) groupMap.set(p.data.subgroup, []);
+        groupMap.get(p.data.subgroup)!.push(p);
+      } else {
+        ungroupedPosts.push(p);
       }
-      groupMap.get(p.data.subgroup)!.push(p);
-    } else {
-      ungroupedPosts.push(p);
-    }
-  });
-  groupMap.forEach((groupPosts, name) => {
-    groups.push({ name, posts: groupPosts });
-  });
-} else {
-  // 没有 subgroup，全部放入"全部文章"
-  ungroupedPosts.push(...posts);
+    });
+    groupMap.forEach((groupPosts, name) => {
+      simpleGroups.push({ name, posts: groupPosts });
+    });
+  } else {
+    ungroupedPosts.push(...posts);
+  }
 }
 
-const hasGroups = groups.length > 0;
+// ---- 多级树数据 ----
+const treeNodes = hasMultiLevel ? buildTree(posts, 0, orderConfig!.levels) : [];
+const maxDepth = orderConfig ? orderConfig.levels.length : 0;
+
+// 未分组的文章（没有 group 字段或为空）
+const ungroupedMulti: typeof posts = hasMultiLevel
+  ? posts.filter(p => !p.data.group || !Array.isArray(p.data.group) || p.data.group.length === 0)
+  : [];
+
+const hasSimpleGroups = !hasMultiLevel && simpleGroups.length > 0;
+const hasUngrouped = !hasMultiLevel && ungroupedPosts.length > 0;
+const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
 ---
 
 <nav class="topic-sidebar">
@@ -52,42 +144,66 @@ const hasGroups = groups.length > 0;
 
     <div class="sidebar-inner">
       {
-        hasGroups && groups.map((group) => (
-          <div class="sidebar-group">
-            <div class="sidebar-group-title">{group.name}</div>
-            <ul class="sidebar-list">
-              {group.posts.map((post) => {
-                const isActive = post.id === currentSlug;
-                return (
-                  <li class={`sidebar-item ${isActive ? "active" : ""}`}>
-                    <a href={`/blog/${post.id}/`} class="sidebar-link">
-                      {post.data.title}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))
-      }
-
-      {
-        ungroupedPosts.length > 0 && (
-          <div class="sidebar-group">
-            {hasGroups && <div class="sidebar-group-title">其他</div>}
-            <ul class="sidebar-list">
-              {ungroupedPosts.map((post) => {
-                const isActive = post.id === currentSlug;
-                return (
-                  <li class={`sidebar-item ${isActive ? "active" : ""}`}>
-                    <a href={`/blog/${post.id}/`} class="sidebar-link">
-                      {post.data.title}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+        hasMultiLevel ? (
+          <>
+            {treeNodes.map((node) => (
+              <SidebarNode node={node} depth={0} maxDepth={maxDepth} currentSlug={currentSlug || ""} />
+            ))}
+            {hasUngroupedMulti && (
+              <div class="sl-leaf sl-lv0">
+                <div class="sl-leaf-title">其他</div>
+                <ul class="sl-list">
+                  {ungroupedMulti.map((post) => {
+                    const isActive = post.id === currentSlug;
+                    return (
+                      <li class={`sl-item ${isActive ? "active" : ""}`}>
+                        <a href={`/blog/${post.id}/`} class="sl-link">
+                          {trimTitle(post.data.title)}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {hasSimpleGroups && simpleGroups.map((group) => (
+              <div class="sidebar-group">
+                <div class="sidebar-group-title">{group.name}</div>
+                <ul class="sidebar-list">
+                  {group.posts.map((post) => {
+                    const isActive = post.id === currentSlug;
+                    return (
+                      <li class={`sidebar-item ${isActive ? "active" : ""}`}>
+                        <a href={`/blog/${post.id}/`} class="sidebar-link">
+                          {post.data.title}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+            {hasUngrouped && (
+              <div class="sidebar-group">
+                {hasSimpleGroups && <div class="sidebar-group-title">其他</div>}
+                <ul class="sidebar-list">
+                  {ungroupedPosts.map((post) => {
+                    const isActive = post.id === currentSlug;
+                    return (
+                      <li class={`sidebar-item ${isActive ? "active" : ""}`}>
+                        <a href={`/blog/${post.id}/`} class="sidebar-link">
+                          {post.data.title}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </>
         )
       }
     </div>
@@ -106,10 +222,8 @@ const hasGroups = groups.length > 0;
     overflow: hidden;
   }
 
-  .sidebar-details {
-    border: none;
-  }
-
+  /* ===== 顶部栏 ===== */
+  .sidebar-details { border: none; }
   .sidebar-title {
     display: flex;
     align-items: center;
@@ -123,15 +237,8 @@ const hasGroups = groups.length > 0;
     background: var(--color-bg-secondary);
     border-bottom: 1px solid var(--color-border);
   }
-
-  .sidebar-title::-webkit-details-marker {
-    display: none;
-  }
-
-  .sidebar-icon {
-    font-size: 1rem;
-  }
-
+  .sidebar-title::-webkit-details-marker { display: none; }
+  .sidebar-icon { font-size: 1rem; }
   .sidebar-count {
     margin-left: auto;
     font-size: 0.75rem;
@@ -143,16 +250,13 @@ const hasGroups = groups.length > 0;
   }
 
   .sidebar-inner {
-    padding: 0.5rem 0;
-    max-height: 55vh;
+    padding: 0;
+    max-height: 64vh;
     overflow-y: auto;
   }
 
-  /* 分组标题 */
-  .sidebar-group {
-    margin-bottom: 0.25rem;
-  }
-
+  /* ===== 旧版平铺模式 ===== */
+  .sidebar-group { margin-bottom: 0.25rem; }
   .sidebar-group-title {
     padding: 0.5rem 1rem 0.25rem;
     font-size: 0.75rem;
@@ -162,15 +266,8 @@ const hasGroups = groups.length > 0;
     letter-spacing: 0.05em;
   }
 
-  .sidebar-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-
-  .sidebar-item {
-    margin: 0;
-  }
+  .sidebar-list { list-style: none; padding: 0; margin: 0; }
+  .sidebar-item { margin: 0; }
 
   .sidebar-link {
     display: block;
@@ -185,13 +282,11 @@ const hasGroups = groups.length > 0;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
   .sidebar-link:hover {
     color: var(--color-primary);
     background: color-mix(in srgb, var(--color-primary) 6%, transparent);
     border-left-color: var(--color-primary);
   }
-
   .sidebar-item.active .sidebar-link {
     color: var(--color-primary);
     font-weight: 600;
@@ -199,19 +294,15 @@ const hasGroups = groups.length > 0;
     border-left-color: var(--color-primary);
   }
 
-  /* 返回链接 */
+  /* ===== 底部返回链接 ===== */
   .sidebar-back {
     padding: 0.6rem 1rem;
     border-top: 1px solid var(--color-border);
   }
-
   .back-link {
     font-size: 0.82rem;
     color: var(--color-text-secondary);
     font-weight: 500;
   }
-
-  .back-link:hover {
-    color: var(--color-primary);
-  }
+  .back-link:hover { color: var(--color-primary); }
 </style>

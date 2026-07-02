@@ -1,0 +1,207 @@
+---
+export interface SidebarNodeData {
+  key: string;
+  label: string;
+  posts: Array<{ id: string; title: string }>;
+  children: Array<{ key: string; label: string; posts: Array<{ id: string; title: string }>; children: any[] }>;
+}
+
+interface Props {
+  node: SidebarNodeData;
+  depth: number;
+  maxDepth: number;
+  currentSlug: string;
+}
+
+const { node, depth, maxDepth, currentSlug } = Astro.props;
+
+const hasChildren = node.children && node.children.length > 0;
+const hasPosts = node.posts && node.posts.length > 0;
+const isLeaf = !hasChildren || depth >= maxDepth - 1;
+
+const levelClass = `sl-lv${Math.min(depth, 3)}`;
+---
+
+{
+  isLeaf ? (
+    <div class={`sl-leaf ${levelClass}`}>
+      {node.label && <div class="sl-leaf-title">{node.label}</div>}
+      {hasPosts && (
+        <ul class="sl-list">
+          {node.posts.map((post) => {
+            const isActive = post.id === currentSlug;
+            return (
+              <li class={`sl-item ${isActive ? "active" : ""}`}>
+                <a href={`/blog/${post.id}/`} class="sl-link">{post.title}</a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  ) : (
+    <details open class={`sl-branch ${levelClass}`}>
+      <summary class="sl-summary">
+        <span class="sl-summary-text">{node.label}</span>
+        {hasPosts && <span class="sl-summary-badge">{node.posts.length}</span>}
+        <svg class="sl-chevron" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M4 5.5L7 8.5L10 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </summary>
+      <div class="sl-children">
+        {hasPosts && (
+          <ul class="sl-list">
+            {node.posts.map((post) => {
+              const isActive = post.id === currentSlug;
+              return (
+                <li class={`sl-item ${isActive ? "active" : ""}`}>
+                  <a href={`/blog/${post.id}/`} class="sl-link">{post.title}</a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {node.children.map((child: any) => (
+          <Astro.self node={child} depth={depth + 1} maxDepth={maxDepth} currentSlug={currentSlug} />
+        ))}
+      </div>
+    </details>
+  )
+}
+
+<style>
+  .sl-branch { border: none; }
+
+  /* 彻底隐藏浏览器原生 <details> 箭头 */
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .sl-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s ease;
+    position: relative;
+  }
+  .sl-summary:hover {
+    background: var(--color-bg-secondary);
+  }
+
+  .sl-summary-text {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sl-summary-badge {
+    flex-shrink: 0;
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    background: var(--color-bg-secondary);
+    padding: 0.1em 0.45em;
+    border-radius: 8px;
+  }
+
+  .sl-chevron {
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
+    opacity: 0.45;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+  .sl-summary:hover .sl-chevron { opacity: 0.8; }
+  .sl-branch:not([open]) > .sl-summary .sl-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .sl-children { padding: 0; }
+
+  .sl-lv0 > .sl-summary,
+  .sl-lv0 .sl-leaf-title {
+    padding: 0.55rem 0.75rem;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--color-text);
+    margin: 4px 6px;
+    border-radius: 8px;
+  }
+  .sl-lv0 > .sl-summary:hover {
+    background: var(--color-bg-secondary);
+  }
+  .sl-lv0.sl-leaf .sl-link,
+  .sl-lv0 > .sl-children > .sl-list .sl-link {
+    padding: 0.35rem 1rem 0.35rem 1.8rem;
+  }
+
+  .sl-lv1 > .sl-summary {
+    padding: 0.4rem 0.75rem 0.4rem 1.75rem;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    margin: 2px 6px;
+    border-radius: 6px;
+  }
+  .sl-lv1 > .sl-summary:hover {
+    background: var(--color-bg-secondary);
+  }
+  .sl-lv1 .sl-leaf-title {
+    padding: 0.25rem 0.75rem 0.1rem 1.75rem;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    opacity: 0.7;
+  }
+  .sl-lv1 > .sl-children { padding: 0 0 0.25rem; }
+  .sl-lv1 > .sl-children > .sl-list .sl-link,
+  .sl-lv1.sl-leaf .sl-link {
+    padding: 0.3rem 1rem 0.3rem 2.2rem;
+  }
+
+
+  .sl-lv2 .sl-leaf-title {
+    padding: 0.2rem 0.75rem 0.05rem 2.75rem;
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--color-text-secondary);
+    opacity: 0.6;
+  }
+  .sl-lv2.sl-leaf .sl-link {
+    padding: 0.3rem 1rem 0.3rem 3.2rem;
+    font-size: 13px;
+  }
+
+  /* 链接基础样式（SidebarNode 渲染这些链接） */
+  .sl-list { list-style: none; padding: 0; margin: 0; }
+  .sl-item { margin: 0; }
+  .sl-link {
+    display: block;
+    padding: 0.35rem 1rem 0.35rem 1.2rem;
+    font-size: 0.81rem;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    transition: all 0.15s ease;
+    line-height: 1.5;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sl-link:hover {
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 5%, transparent);
+  }
+  .sl-item.active .sl-link {
+    color: var(--color-primary);
+    font-weight: 600;
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  }
+  .sl-link:visited {
+    color: var(--color-text-secondary);
+  }
+</style>

@@ -4,6 +4,7 @@ import type { CollectionEntry } from "astro:content";
 import { getCollection } from "astro:content";
 import TableOfContents from "../components/TableOfContents.astro";
 import TopicSidebar from "../components/TopicSidebar.astro";
+import ReadButton from "../components/ReadButton.astro";
 
 export interface Props {
   entry: CollectionEntry<"blog">;
@@ -82,6 +83,7 @@ const nextPost = currentIndex > 0 ? allSorted[currentIndex - 1] : null;
           <span>{readingTime} 分钟阅读</span>
           <span class="meta-sep">·</span>
           <span>{wordCount} 字</span>
+          <ReadButton />
           {
             entry.data.tags.length > 0 && (
               <>

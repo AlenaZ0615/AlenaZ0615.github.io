@@ -1,0 +1,113 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+---
+
+<BaseLayout title="性转实验室 · 职场" description="如果职场规则对女性是公平的，会是什么样？" wide>
+  <article class="article-main">
+    <header class="post-header">
+      <h1 class="post-title">性转实验室 · 职场</h1>
+      <p class="post-subtitle">如果职场规则对女性是公平的，会是什么样？</p>
+    </header>
+
+    <div class="post-content">
+      <interactive-story data-topic="gender-swap-job"></interactive-story>
+
+      <div class="post-afterword">
+        <h2>写在后面</h2>
+
+        <p>职场性转实验聚焦的是<strong>那些被习以为常的"职场惯例"</strong>——发言权、评估标准、薪资谈判、婚育与晋升、下班时间……这些都是日常，却从来不是"中性"的。</p>
+
+        <h3>为什么是职场？</h3>
+        <p>职场是成年女性花时间最多的场合，也是性别不公平最隐蔽的场合。它不像相亲那样面对面、一对一地发生——它藏在会议室的座次里、绩效评估的用词里、薪资谈判的预设里、下班时间的默认里。</p>
+        <p>这些"默认值"如此隐蔽，以至于很多女性经历了多年职场之后，才后知后觉地意识到：<strong>原来我一直在比别人多花一份精力。</strong></p>
+
+        <h3>实验翻转了什么</h3>
+        <ul>
+          <li><strong>发言权不需要被验证</strong>：你的话说完之后，有回音。不需要同事替你再"翻译"一遍。</li>
+          <li><strong>评价不涉及性格</strong>：你的绩效评估里有数字、有成果、有改进方向——没有"太强势""不够柔和""需要更好的团队融入"。</li>
+          <li><strong>价值不需要讨价还价</strong>：要加薪时，数字是你的产出决定的，不是你的"态度"决定的。</li>
+          <li><strong>生育不是职场的坑</strong>：生孩子只是人生阶段之一，不是职业道路上的"暂停键"或"偏移键"。</li>
+          <li><strong>下班不需要理由</strong>：你的时间就是你自己的。下班不是恩赐，就是下班。</li>
+        </ul>
+
+        <h3>这不是抱怨，是数据</h3>
+        <p>麦肯锡和LeanIn连续多年的研究显示：女性在职场中每升一级，面临的"隐形成本"就增加一分。她们花更多精力在"被听见"上，花更多时间在"证明自己配得上这个位置"上。</p>
+        <p>这个实验要你体验的不是"如果职场上男性都变好了"——而是<strong>"如果规则是中性的，你本可以省下多少精力"</strong>。那些省下的精力，本可以用来做更重要的事：带项目、学技能、或者只是准时下班去游个泳。</p>
+
+        <p>下次你发现自己在会议上把"不好意思"当作发语词、在谈薪资时先自砍一刀、在下班前要找一个"理由"——<strong>停一下。问问自己：这是规则的问题，不是我的问题。</strong></p>
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .article-main {
+    max-width: 768px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+
+  .post-header {
+    text-align: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .post-title {
+    font-size: clamp(1.6rem, 5vw, 2.4rem);
+    font-weight: 800;
+    margin-bottom: 0.5rem;
+    background: linear-gradient(135deg, #2563eb, #8b5cf6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .post-subtitle {
+    font-size: 1.05rem;
+    color: var(--color-text-secondary);
+    margin: 0;
+  }
+
+  .post-afterword {
+    margin-top: 3rem;
+    padding: 2rem;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    font-size: 0.95rem;
+    line-height: 1.85;
+    color: var(--color-text-secondary);
+  }
+
+  .post-afterword h2 {
+    color: var(--color-text);
+    font-size: 1.3rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #2563eb;
+    display: inline-block;
+  }
+
+  .post-afterword h3 {
+    color: var(--color-text);
+    font-size: 1.05rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .post-afterword ul {
+    padding-left: 1.2rem;
+    margin: 0.75rem 0;
+  }
+
+  .post-afterword li {
+    margin-bottom: 0.5rem;
+  }
+
+  .post-afterword strong {
+    color: var(--color-text);
+  }
+</style>

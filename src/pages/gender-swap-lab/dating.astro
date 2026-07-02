@@ -1,0 +1,108 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="性转实验室 · 相亲" description="如果相亲市场的主动权在你手上，会是什么样？" wide>
+  <article class="article-main">
+    <header class="post-header">
+      <h1 class="post-title">性转实验室 · 相亲</h1>
+      <p class="post-subtitle">如果相亲市场的主动权在你手上，会是什么样？</p>
+    </header>
+
+    <div class="post-content">
+      <interactive-story data-topic="gender-swap-dating"></interactive-story>
+
+      <div class="post-afterword">
+        <h2>写在后面</h2>
+
+        <p>性转实验室的设计初衷，不是"让女性体会当男人的感觉"——而是<strong>把女性在日常中习以为常的不对等，用角色翻转的方式让你亲眼看清</strong>。</p>
+
+        <h3>为什么是相亲？</h3>
+        <p>相亲，是性别权力关系最集中、最不加掩饰的展演场。谁定时间、谁挑话题、谁为对方情绪兜底、谁买单、谁等谁的消息——这些"默认值"在每一次相亲里被重复，以至于我们很少去想：<strong>这些默认值，是谁设定的？</strong></p>
+
+        <h3>性转实验做了什么</h3>
+        <ul>
+          <li><strong>翻转了默认的付出者</strong>：在实验中，对方会紧张、会碰倒你的杯子、会小心翼翼地试探——你不需要为他的情绪负责。</li>
+          <li><strong>翻转了默认的审判者</strong>：在这个世界里，评价权在你手上。你决定约不约、什么时候约、要不要继续——不需要解释。</li>
+          <li><strong>翻转了拒绝的代价</strong>：你可以直接说"不"——不附带理由、不附带安抚、不附带愧疚。而对方接受了。</li>
+        </ul>
+
+        <h3>这不是幻想</h3>
+        <p>我们在实验中构建的每一个"翻转"，在现实中都是<strong>某个性别被默认要求做的事</strong>。实验要你体会的不是"另一个性别有多爽"，而是：<strong>当规则对调之后，你才发现原来的规则有多不公平。</strong></p>
+
+        <p>希望你在实验结束后，带走的不只是一个故事——而是对自己所处世界的重新审视。</p>
+      </div>
+    </div>
+  </article>
+</BaseLayout>
+
+<style>
+  .article-main {
+    max-width: 768px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+
+  .post-header {
+    text-align: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .post-title {
+    font-size: clamp(1.6rem, 5vw, 2.4rem);
+    font-weight: 800;
+    margin-bottom: 0.5rem;
+    background: linear-gradient(135deg, #f97316, #ec4899);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .post-subtitle {
+    font-size: 1.05rem;
+    color: var(--color-text-secondary);
+    margin: 0;
+  }
+
+  .post-afterword {
+    margin-top: 3rem;
+    padding: 2rem;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    font-size: 0.95rem;
+    line-height: 1.85;
+    color: var(--color-text-secondary);
+  }
+
+  .post-afterword h2 {
+    color: var(--color-text);
+    font-size: 1.3rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--color-primary);
+    display: inline-block;
+  }
+
+  .post-afterword h3 {
+    color: var(--color-text);
+    font-size: 1.05rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .post-afterword ul {
+    padding-left: 1.2rem;
+    margin: 0.75rem 0;
+  }
+
+  .post-afterword li {
+    margin-bottom: 0.5rem;
+  }
+
+  .post-afterword strong {
+    color: var(--color-text);
+  }
+</style>

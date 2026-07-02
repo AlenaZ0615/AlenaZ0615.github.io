@@ -1,0 +1,476 @@
+<span id="tts-trigger" class="tts-trigger" title="朗读本文">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 10v3" />
+    <path d="M6 6v11" />
+    <path d="M10 3v18" />
+    <path d="M14 8v7" />
+    <path d="M18 5v13" />
+    <path d="M22 10v3" />
+  </svg>
+  <span class="tts-trigger-label">朗读</span>
+</span>
+
+<div id="tts-player" class="tts-player" aria-hidden="true">
+  <button id="tts-play" class="tts-btn tts-btn-play" title="播放 / 暂停">
+    <svg class="icon-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21" /></svg>
+    <svg class="icon-pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="4" y="4" width="6" height="16" rx="1"/><rect x="14" y="4" width="6" height="16" rx="1"/></svg>
+  </button>
+
+  <div class="tts-progress-track" id="tts-track">
+    <div class="tts-progress-fill" id="tts-fill"></div>
+  </div>
+
+  <span class="tts-time" id="tts-time">00:00</span>
+
+  <select id="tts-voice" class="tts-voice" title="语音"></select>
+
+  <select id="tts-speed" class="tts-speed" title="语速">
+    <option value="0.75">0.75x</option>
+    <option value="1" selected>1x</option>
+    <option value="1.25">1.25x</option>
+    <option value="1.5">1.5x</option>
+  </select>
+
+  <button id="tts-stop" class="tts-btn tts-btn-stop" title="停止">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+  </button>
+</div>
+
+<style>
+  .tts-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    color: var(--color-primary);
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    font-size: 0.88rem;
+    transition: all 0.2s ease;
+    user-select: none;
+    margin-left: 0.5rem;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  .tts-trigger:hover {
+    background: var(--color-primary);
+    color: #fff;
+    border-color: var(--color-primary);
+  }
+  .tts-trigger.active {
+    background: var(--color-primary);
+    color: #fff;
+    border-color: var(--color-primary);
+  }
+  .tts-trigger svg {
+    flex-shrink: 0;
+  }
+
+  .tts-player {
+    display: none;
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1000;
+    background: var(--color-card-bg, #fff);
+    border: 1px solid var(--color-border, #e5e7eb);
+    border-radius: 14px;
+    padding: 10px 16px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+  }
+  .tts-player.show {
+    display: flex;
+  }
+
+  .tts-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+  }
+  .tts-btn-play {
+    background: var(--color-primary);
+    color: #fff;
+  }
+  .tts-btn-play:hover {
+    opacity: 0.85;
+  }
+  .tts-btn-stop {
+    background: transparent;
+    color: var(--color-text-secondary, #666);
+  }
+  .tts-btn-stop:hover {
+    background: var(--color-bg-secondary, #f3f4f6);
+    color: var(--color-text, #111);
+  }
+
+  .tts-progress-track {
+    flex: 0 1 120px;
+    height: 4px;
+    background: var(--color-border, #e5e7eb);
+    border-radius: 2px;
+    overflow: hidden;
+    min-width: 60px;
+  }
+  @media (min-width: 480px) {
+    .tts-progress-track {
+      flex: 0 1 200px;
+    }
+  }
+  .tts-progress-fill {
+    height: 100%;
+    background: var(--color-primary);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.2s linear;
+  }
+
+  .tts-time {
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary, #666);
+    min-width: 42px;
+    text-align: center;
+  }
+
+  .tts-voice {
+    border: 1px solid var(--color-border, #e5e7eb);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 0.8rem;
+    background: transparent;
+    color: var(--color-text-secondary, #666);
+    cursor: pointer;
+    outline: none;
+    max-width: 110px;
+    text-overflow: ellipsis;
+  }
+
+  .tts-speed {
+    border: 1px solid var(--color-border, #e5e7eb);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 0.8rem;
+    background: transparent;
+    color: var(--color-text-secondary, #666);
+    cursor: pointer;
+    outline: none;
+  }
+
+  /* 当前朗读段落高亮 */
+  :global(.tts-speaking) {
+    background: linear-gradient(135deg, rgba(var(--color-primary-rgb, 236, 72, 153), 0.08), rgba(var(--color-primary-rgb, 236, 72, 153), 0.02));
+    border-radius: 6px;
+    outline: 2px solid rgba(var(--color-primary-rgb, 236, 72, 153), 0.18);
+    outline-offset: 4px;
+    transition: outline 0.3s ease;
+  }
+
+  @media (max-width: 480px) {
+    .tts-player {
+      bottom: 12px;
+      left: 8px;
+      right: 8px;
+      transform: none;
+      padding: 8px 12px;
+      gap: 6px;
+      border-radius: 12px;
+    }
+    .tts-voice { display: none; }
+    .tts-speed { display: none; }
+  }
+</style>
+
+<script>
+  class TTSPlayer {
+    constructor() {
+      this.synth = window.speechSynthesis;
+      this.utterance = null;
+      this.paragraphs = [];
+      this.currentIndex = 0;
+      this.isPlaying = false;
+      this.isPaused = false;
+      this.rate = 1;
+      this.selectedVoice = null; // 用户选择的语音 URI
+
+      this.trigger = document.getElementById("tts-trigger");
+      this.player = document.getElementById("tts-player");
+      this.playBtn = document.getElementById("tts-play");
+      this.stopBtn = document.getElementById("tts-stop");
+      this.speedSel = document.getElementById("tts-speed");
+      this.voiceSel = document.getElementById("tts-voice");
+      this.track = document.getElementById("tts-fill");
+      this.timeEl = document.getElementById("tts-time");
+
+      this.iconPlay = this.playBtn?.querySelector(".icon-play");
+      this.iconPause = this.playBtn?.querySelector(".icon-pause");
+
+      this.init();
+    }
+
+    // 对中文语音智能排序：高质量优先
+    rankVoices(voices) {
+      const zh = voices.filter(v => v.lang.startsWith("zh"));
+      const score = (v) => {
+        let s = 0;
+        const n = v.name.toLowerCase();
+        // Windows 11 自然语音最像真人
+        if (n.includes("natural") || n.includes("通用")) s += 100;
+        if (n.includes("neural")) s += 90;
+        if (n.includes("premium")) s += 80;
+        // 女声通常更适合朗读
+        if (n.includes("female") || n.includes("女")) s += 30;
+        // 普通话 > 粤语 > 台湾
+        if (v.lang === "zh-CN") s += 20;
+        else if (v.lang === "zh-TW") s += 10;
+        else if (v.lang === "zh-HK") s += 5;
+        // 本地语音质量更高
+        if (v.localService === true) s += 15;
+        return s;
+      };
+      zh.sort((a, b) => score(b) - score(a));
+      return zh;
+    }
+
+    populateVoices() {
+      if (!this.voiceSel) return;
+      const allVoices = this.synth.getVoices();
+      const zhVoices = this.rankVoices(allVoices);
+
+      // 如果还没有加载到中文语音，延迟重试
+      if (zhVoices.length === 0) {
+        if (allVoices.length === 0) {
+          setTimeout(() => this.populateVoices(), 300);
+        }
+        return;
+      }
+
+      this.voiceSel.innerHTML = "";
+      zhVoices.forEach((v, i) => {
+        const opt = document.createElement("option");
+        opt.value = v.voiceURI;
+        // 简短标签
+        const n = v.name.replace(/^Microsoft\s+/i, "").replace(/\s*\(Natural\)\s*$/i, "").trim();
+        opt.textContent = n;
+        this.voiceSel.appendChild(opt);
+      });
+
+      // 恢复用户之前的选择，或使用最佳语音
+      const saved = localStorage.getItem("tts-voice");
+      let bestVoice = null;
+      if (saved && zhVoices.some(v => v.voiceURI === saved)) {
+        bestVoice = zhVoices.find(v => v.voiceURI === saved);
+      } else {
+        bestVoice = zhVoices[0]; // 排名第一的就是最佳
+      }
+      if (bestVoice) {
+        this.voiceSel.value = bestVoice.voiceURI;
+        this.selectedVoice = bestVoice;
+      }
+    }
+
+    init() {
+      if (!this.synth || !this.trigger) return;
+
+      const content = document.querySelector(".post-content");
+      if (!content) return;
+
+      const els = content.querySelectorAll("p, li, h2, h3, h4, blockquote p, .callout p, figcaption");
+      this.paragraphs = [];
+      els.forEach((el) => {
+        const text = el.textContent?.trim();
+        if (text && text.length > 1) {
+          this.paragraphs.push({ el, text });
+        }
+      });
+
+      if (this.paragraphs.length === 0) return;
+
+      this.trigger.style.display = "";
+
+      // 填充语音列表
+      this.populateVoices();
+      this.synth.onvoiceschanged = () => this.populateVoices();
+
+      this.trigger.addEventListener("click", () => this.toggle());
+      if (this.playBtn) this.playBtn.addEventListener("click", () => this.playPause());
+      if (this.stopBtn) this.stopBtn.addEventListener("click", () => this.stop());
+
+      if (this.voiceSel) {
+        this.voiceSel.addEventListener("change", (e) => {
+          this.selectedVoice = this.synth.getVoices().find(v => v.voiceURI === e.target.value) || null;
+          localStorage.setItem("tts-voice", e.target.value);
+          if (this.isPlaying && !this.isPaused) {
+            this.synth.cancel();
+            this.speakCurrent();
+          }
+        });
+      }
+
+      if (this.speedSel) {
+        this.speedSel.addEventListener("change", (e) => {
+          this.rate = parseFloat(e.target.value);
+          if (this.isPlaying && !this.isPaused) {
+            this.synth.cancel();
+            this.speakCurrent();
+          }
+        });
+      }
+
+      window.addEventListener("beforeunload", () => this.synth?.cancel());
+    }
+
+    toggle() {
+      if (this.isPlaying && !this.isPaused) {
+        this.pause();
+      } else if (this.isPaused) {
+        this.resume();
+      } else {
+        this.start();
+      }
+    }
+
+    start() {
+      // 确保语音已选中
+      if (!this.selectedVoice && this.voiceSel) {
+        const voices = this.synth.getVoices();
+        this.selectedVoice = voices.find(v => v.voiceURI === this.voiceSel.value) || null;
+      }
+      this.currentIndex = 0;
+      this.isPlaying = true;
+      this.isPaused = false;
+      this.player?.classList.add("show");
+      this.trigger?.classList.add("active");
+      this.updatePlayIcon();
+      this.speakCurrent();
+    }
+
+    playPause() {
+      if (!this.isPlaying) { this.start(); return; }
+      if (this.isPaused) { this.resume(); } else { this.pause(); }
+    }
+
+    pause() {
+      this.isPaused = true;
+      this.synth.pause();
+      this.updatePlayIcon();
+    }
+
+    resume() {
+      this.isPaused = false;
+      this.synth.resume();
+      this.updatePlayIcon();
+    }
+
+    stop() {
+      this.synth.cancel();
+      this.isPlaying = false;
+      this.isPaused = false;
+      this.currentIndex = 0;
+      this.player?.classList.remove("show");
+      this.trigger?.classList.remove("active");
+      this.updatePlayIcon();
+      this.updateProgress(0, 0);
+      this.clearHighlight();
+    }
+
+    speakCurrent() {
+      if (this.currentIndex >= this.paragraphs.length) {
+        this.stop();
+        return;
+      }
+
+      const { el, text } = this.paragraphs[this.currentIndex];
+
+      this.clearHighlight();
+      el.classList.add("tts-speaking");
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+
+      this.utterance = new SpeechSynthesisUtterance(text);
+      this.utterance.lang = "zh-CN";
+      this.utterance.rate = this.rate;
+      this.utterance.pitch = 1.0;
+      if (this.selectedVoice) this.utterance.voice = this.selectedVoice;
+
+      const startTime = Date.now();
+      const totalChars = text.length;
+
+      this.utterance.onboundary = (e) => {
+        if (e.charIndex !== undefined && totalChars > 0) {
+          const pct = (e.charIndex / totalChars) * 100;
+          const elapsed = (Date.now() - startTime) / 1000;
+          this.updateProgress(pct, elapsed);
+        }
+      };
+
+      this.utterance.onend = () => {
+        this.clearHighlight();
+        this.currentIndex++;
+        if (this.isPlaying && !this.isPaused) {
+          this.speakCurrent();
+        }
+      };
+
+      this.utterance.onerror = (e) => {
+        if (e.error !== "interrupted" && e.error !== "canceled") {
+          console.warn("TTS error:", e.error);
+        }
+        this.clearHighlight();
+        this.currentIndex++;
+        if (this.isPlaying && !this.isPaused) {
+          this.speakCurrent();
+        }
+      };
+
+      this.synth.speak(this.utterance);
+    }
+
+    clearHighlight() {
+      this.paragraphs.forEach(({ el }) => el.classList.remove("tts-speaking"));
+    }
+
+    updatePlayIcon() {
+      if (!this.iconPlay || !this.iconPause) return;
+      if (this.isPlaying && !this.isPaused) {
+        this.iconPlay.style.display = "none";
+        this.iconPause.style.display = "";
+      } else {
+        this.iconPlay.style.display = "";
+        this.iconPause.style.display = "none";
+      }
+    }
+
+    updateProgress(pct, seconds) {
+      if (this.track) this.track.style.width = Math.min(100, pct) + "%";
+      if (this.timeEl) {
+        const m = Math.floor(seconds / 60);
+        const s = Math.floor(seconds % 60);
+        this.timeEl.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+      }
+    }
+  }
+
+  function initTTS() {
+    if (window.speechSynthesis) {
+      window.speechSynthesis.getVoices();
+    }
+    new TTSPlayer();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initTTS);
+  } else {
+    initTTS();
+  }
+</script>
