@@ -1,0 +1,49 @@
+---
+import { walineConfig } from "../waline-config";
+
+export interface Props {
+  path: string;
+}
+
+const { path } = Astro.props;
+const serverURL = walineConfig.serverURL;
+---
+
+{
+  serverURL ? (
+    <link rel="stylesheet" href="https://unpkg.com/@waline/client@3/dist/waline.css" />
+  ) : null
+}
+<div id="waline-comments" class="waline-wrap">
+  {!serverURL ? (
+    <div style="padding:1rem;text-align:center;color:#999;font-size:0.85rem;border:1px dashed #ddd;border-radius:8px;">💬 评论功能暂未开启</div>
+  ) : null}
+</div>
+
+{
+  serverURL ? (
+    <script>
+      import { init } from "https://unpkg.com/@waline/client@3/dist/waline.mjs";
+
+      const serverURL = "{serverURL}";
+      const path = "{path}";
+
+      init({
+        el: "#waline-comments",
+        serverURL,
+        path,
+        lang: "zh-CN",
+        requiredMeta: ["nick"],
+        login: "disable",
+      });
+    </script>
+  ) : null
+}
+
+<style>
+  .waline-wrap {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--color-border);
+  }
+</style>

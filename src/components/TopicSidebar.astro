@@ -7,18 +7,30 @@ export interface Props {
   posts: CollectionEntry<"blog">[];
   currentTag: string;
   currentSlug?: string;
+  moduleName?: string;
+  categoryGroups?: Array<{
+    name: string;
+    posts: CollectionEntry<"blog">[];
+  }>;
 }
 
 const { posts, currentTag, currentSlug } = Astro.props;
+const { moduleName, categoryGroups } = Astro.props;
+
+// ---- 旧版逻辑（保留作为回退）----
 const orderConfig = navOrder[currentTag] ?? null;
 const hasMultiLevel = orderConfig !== null;
 
-// ---- 树节点类型（纯数据，不含 JSX）----
 interface TreeNode {
   key: string;
   label: string;
   posts: Array<{ id: string; title: string }>;
   children: TreeNode[];
+}
+
+function getArticleCategory(id: string): string {
+  const parts = id.split("/");
+  return parts.length >= 2 ? parts[1] : "__default__";
 }
 
 function trimTitle(title: string): string {
@@ -29,78 +41,70 @@ function makePostEntry(p: CollectionEntry<"blog">): { id: string; title: string 
   return { id: p.id, title: trimTitle(p.data.title) };
 }
 
-// ---- 构建多级树 ----
-function buildTree(postList: typeof posts, depth: number, levelOrder: string[][]): TreeNode[] {
+function buildTree(postList: typeof posts, depth: number, levelOrder: string[][], basePathLen?: number): TreeNode[] {
   const groups = new Map<string, typeof posts>();
-
   for (const p of postList) {
     const group = p.data.group as string[] | undefined;
-    const key = (group && group.length > depth) ? group[depth] : "";
+    let key: string;
+    if (group && group.length > depth) {
+      key = group[depth];                        // 优先用 frontmatter 的 group
+    } else if (basePathLen !== undefined) {
+      const parts = p.id.split("/");             // 从文件路径推导
+      const dirs = parts.slice(basePathLen, -1); // 去掉模块/分类前缀和文件名
+      key = dirs.length > depth ? dirs[depth] : "";
+    } else {
+      key = "";
+    }
     const gk = key || "__leaf__";
     if (!groups.has(gk)) groups.set(gk, []);
     groups.get(gk)!.push(p);
   }
-
   const result: TreeNode[] = [];
   const order = (levelOrder && levelOrder.length > depth) ? levelOrder[depth] : [];
   const orderSet = new Set(order);
-
-  // 无分组键的文章（group 长度不够）→ 直接作为叶子
-  const leafItems = groups.get("__leaf__");
-  if (leafItems && leafItems.length > 0 && depth === 0) {
-    // 顶层叶子：不显示分组标签
-  }
-
   for (const key of order) {
     const items = groups.get(key);
     if (!items || items.length === 0) continue;
-
     const directItems = items.filter(p => {
+      if (basePathLen !== undefined) {
+        // 按路径推导的层级：文章在 dirs.length <= depth+1 时属于当前层
+        const parts = p.id.split("/");
+        const dirs = parts.slice(basePathLen, -1);
+        return dirs.length <= depth + 1;
+      }
       const g = p.data.group as string[] | undefined;
       return !g || g.length <= depth + 1;
     });
     const deeperItems = items.filter(p => {
+      if (basePathLen !== undefined) {
+        const parts = p.id.split("/");
+        const dirs = parts.slice(basePathLen, -1);
+        return dirs.length > depth + 1;
+      }
       const g = p.data.group as string[] | undefined;
       return g && g.length > depth + 1;
     });
-
     const node: TreeNode = {
       key,
       label: key,
       posts: directItems.map(makePostEntry),
-      children: deeperItems.length > 0
-        ? buildTree(deeperItems, depth + 1, levelOrder)
-        : [],
+      children: deeperItems.length > 0 ? buildTree(deeperItems, depth + 1, levelOrder, basePathLen) : [],
     };
     result.push(node);
   }
-
-  // 未配置的键按字母排到末尾
   const remaining = Array.from(groups.keys())
     .filter(k => k !== "__leaf__" && !orderSet.has(k))
     .sort();
   for (const key of remaining) {
     const items = groups.get(key)!;
-    const node: TreeNode = {
-      key,
-      label: key,
-      posts: items.map(makePostEntry),
-      children: [],
-    };
-    result.push(node);
+    result.push({ key, label: key, posts: items.map(makePostEntry), children: [] });
   }
-
   return result;
 }
 
-// ---- 构建旧版简单分组（回退） ----
-interface SimpleGroup {
-  name: string;
-  posts: typeof posts;
-}
+interface SimpleGroup { name: string; posts: typeof posts; }
 const simpleGroups: SimpleGroup[] = [];
 const ungroupedPosts: typeof posts = [];
-
 if (!hasMultiLevel) {
   if (posts.some((p) => p.data.subgroup)) {
     const groupMap = new Map<string, typeof posts>();
@@ -112,23 +116,16 @@ if (!hasMultiLevel) {
         ungroupedPosts.push(p);
       }
     });
-    groupMap.forEach((groupPosts, name) => {
-      simpleGroups.push({ name, posts: groupPosts });
-    });
+    groupMap.forEach((groupPosts, name) => simpleGroups.push({ name, posts: groupPosts }));
   } else {
     ungroupedPosts.push(...posts);
   }
 }
-
-// ---- 多级树数据 ----
 const treeNodes = hasMultiLevel ? buildTree(posts, 0, orderConfig!.levels) : [];
 const maxDepth = orderConfig ? orderConfig.levels.length : 0;
-
-// 未分组的文章（没有 group 字段或为空）
 const ungroupedMulti: typeof posts = hasMultiLevel
   ? posts.filter(p => !p.data.group || !Array.isArray(p.data.group) || p.data.group.length === 0)
   : [];
-
 const hasSimpleGroups = !hasMultiLevel && simpleGroups.length > 0;
 const hasUngrouped = !hasMultiLevel && ungroupedPosts.length > 0;
 const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
@@ -138,13 +135,72 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
   <details open class="sidebar-details">
     <summary class="sidebar-title">
       <span class="sidebar-icon">📂</span>
-      <span>{currentTag}</span>
-      <span class="sidebar-count">{posts.length}</span>
+      <span>{categoryGroups ? moduleName : currentTag}</span>
+      <span class="sidebar-count">{categoryGroups ? posts.length : posts.length}</span>
     </summary>
 
     <div class="sidebar-inner">
       {
-        hasMultiLevel ? (
+        categoryGroups ? (
+          // ===== 模块模式：按子栏目分组（可折叠）=====
+          <>
+            {categoryGroups.map((group) => {
+              const catOrderConfig = navOrder[group.name] ?? null;
+              const hasGroupTree = catOrderConfig !== null;
+              const groupHasPosts = group.posts.length > 0;
+              if (!groupHasPosts) return null;
+              const isCurrentCat = group.name === getArticleCategory(currentSlug || "");
+
+              // 检查该子栏目是否有子目录结构（即使没有 nav-order 配置）
+              const hasSubdirs = group.posts.some(p => p.id.split("/").length > 3);
+
+              return (
+                <details open={isCurrentCat} class="sg-group">
+                  <summary class="sg-header">
+                    <svg class="sg-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                      <path d="M3 3.5L5 6.5L7 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span class="sg-name">{group.name}</span>
+                    <span class="sg-count">{group.posts.length}</span>
+                  </summary>
+                  <div class="sg-body">
+                    {(hasGroupTree || hasSubdirs) ? (
+                      <>
+                        {(() => {
+                          // 计算最大层级深度（从文件路径推导）
+                          let pathMaxDepth = 0;
+                          if (hasSubdirs) {
+                            for (const p of group.posts) {
+                              const dirs = p.id.split("/").slice(2, -1);
+                              pathMaxDepth = Math.max(pathMaxDepth, dirs.length);
+                            }
+                          }
+                          const treeMaxDepth = catOrderConfig ? catOrderConfig.levels.length : pathMaxDepth;
+                          return buildTree(group.posts, 0, catOrderConfig?.levels || [], 2).map((node) => (
+                            <SidebarNode node={node} depth={0} maxDepth={treeMaxDepth} currentSlug={currentSlug || ""} />
+                          ));
+                        })()}
+                      </>
+                    ) : (
+                      <ul class="sidebar-list">
+                        {group.posts.map((post) => {
+                          const isActive = post.id === currentSlug;
+                          return (
+                            <li class={`sidebar-item ${isActive ? "active" : ""}`}>
+                              <a href={`/blog/${post.id}/`} class="sidebar-link">{post.data.title}</a>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </details>
+              );
+            })}
+          </>
+          </>
+        ) : hasMultiLevel ? (
+          // ===== 多级树模式（回退）=====
           <>
             {treeNodes.map((node) => (
               <SidebarNode node={node} depth={0} maxDepth={maxDepth} currentSlug={currentSlug || ""} />
@@ -157,9 +213,7 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
                     const isActive = post.id === currentSlug;
                     return (
                       <li class={`sl-item ${isActive ? "active" : ""}`}>
-                        <a href={`/blog/${post.id}/`} class="sl-link">
-                          {trimTitle(post.data.title)}
-                        </a>
+                        <a href={`/blog/${post.id}/`} class="sl-link">{trimTitle(post.data.title)}</a>
                       </li>
                     );
                   })}
@@ -168,6 +222,7 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
             )}
           </>
         ) : (
+          // ===== 旧版平铺模式（回退）=====
           <>
             {hasSimpleGroups && simpleGroups.map((group) => (
               <div class="sidebar-group">
@@ -177,9 +232,7 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
                     const isActive = post.id === currentSlug;
                     return (
                       <li class={`sidebar-item ${isActive ? "active" : ""}`}>
-                        <a href={`/blog/${post.id}/`} class="sidebar-link">
-                          {post.data.title}
-                        </a>
+                        <a href={`/blog/${post.id}/`} class="sidebar-link">{post.data.title}</a>
                       </li>
                     );
                   })}
@@ -194,9 +247,7 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
                     const isActive = post.id === currentSlug;
                     return (
                       <li class={`sidebar-item ${isActive ? "active" : ""}`}>
-                        <a href={`/blog/${post.id}/`} class="sidebar-link">
-                          {post.data.title}
-                        </a>
+                        <a href={`/blog/${post.id}/`} class="sidebar-link">{post.data.title}</a>
                       </li>
                     );
                   })}
@@ -255,15 +306,65 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
     overflow-y: auto;
   }
 
-  /* ===== 旧版平铺模式 ===== */
-  .sidebar-group { margin-bottom: 0.25rem; }
-  .sidebar-group-title {
-    padding: 0.5rem 1rem 0.25rem;
+  /* ===== 可折叠子栏目分组 ===== */
+  .sg-group { border: none; }
+
+  .sg-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0.45rem 1rem 0.45rem 0.75rem;
     font-size: 0.75rem;
     font-weight: 700;
     color: var(--color-primary);
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    transition: background 0.15s ease;
+  }
+  .sg-header::-webkit-details-marker { display: none; }
+  .sg-header:hover {
+    background: var(--color-bg-secondary);
+  }
+  .sg-group[open] > .sg-header {
+    background: color-mix(in srgb, var(--color-primary) 5%, transparent);
+  }
+  .sg-group[open] > .sg-header + .sg-body {
+    padding-bottom: 0.25rem;
+  }
+
+  .sg-chevron {
+    flex-shrink: 0;
+    color: var(--color-primary);
+    opacity: 0.5;
+    transition: transform 0.15s ease;
+  }
+  .sg-group:not([open]) > .sg-header .sg-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .sg-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sg-count {
+    flex-shrink: 0;
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    background: var(--color-bg);
+    padding: 0.05em 0.45em;
+    border-radius: 8px;
+    opacity: 0.65;
+  }
+
+  .sg-body {
+    padding: 0;
   }
 
   .sidebar-list { list-style: none; padding: 0; margin: 0; }

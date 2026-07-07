@@ -5,6 +5,9 @@ import { getCollection } from "astro:content";
 import TableOfContents from "../components/TableOfContents.astro";
 import TopicSidebar from "../components/TopicSidebar.astro";
 import ReadButton from "../components/ReadButton.astro";
+import WalineComments from "../components/WalineComments.astro";
+import { modules } from "../config";
+import { moduleCategoryOrder } from "../nav-order";
 
 export interface Props {
   entry: CollectionEntry<"blog">;
@@ -34,22 +37,60 @@ const readingTime = Math.max(1, Math.ceil(wordCount / 300));
 const siteUrl = Astro.site || "https://myblog.com";
 const canonicalURL = `/blog/${entry.id}/`;
 
-// 获取当前文章的主标签（第一个标签）作为当前专题
-const primaryTag = entry.data.tags[0] || "";
-
-// 获取当前专题下的所有文章
+// 获取当前文章所属的模块
 const allPosts = await getCollection("blog", ({ data }) => !data.draft);
-const topicPosts = primaryTag
-  ? allPosts
-      .filter((p) => p.data.tags.includes(primaryTag))
-      .sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime())
-  : [];
+const entryPath = entry.id;                          // e.g. "awakening/翻转世界/世界设定.md"
+const entryModuleDir = entryPath.split("/")[0];      // e.g. "awakening"
 
-// 上一篇/下一篇导航：按日期排序全部文章
-const allSorted = allPosts.sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime());
-const currentIndex = allSorted.findIndex((p) => p.id === entry.id);
-const prevPost = currentIndex < allSorted.length - 1 ? allSorted[currentIndex + 1] : null;
-const nextPost = currentIndex > 0 ? allSorted[currentIndex - 1] : null;
+// 找到模块显示名（如 "awakening" → "她·觉醒"）
+const moduleInfo = modules.find((m) => m.slug === entryModuleDir);
+const moduleName = moduleInfo?.name || entryModuleDir;
+
+// 获取该模块目录下的所有文章
+const modulePosts = allPosts.filter((p) => p.id.startsWith(entryModuleDir + "/"));
+
+// 按子栏目（文件夹）分组
+function getArticleCategory(id: string): string {
+  const parts = id.split("/");
+  return parts.length >= 2 ? parts[1] : "__default__";
+}
+const categoryMap = new Map<string, typeof allPosts>();
+for (const p of modulePosts) {
+  const cat = getArticleCategory(p.id);
+  if (!categoryMap.has(cat)) categoryMap.set(cat, []);
+  categoryMap.get(cat)!.push(p);
+}
+
+// 每个子栏目内按 order 排序
+for (const [, posts] of categoryMap) {
+  posts.sort((a, b) => (a.data.order ?? 999) - (b.data.order ?? 999));
+}
+
+// 按配置的顺序排列子栏目
+const catOrder = moduleCategoryOrder[entryModuleDir] || [];
+const categoryGroups = [...categoryMap.entries()]
+  .sort(([a], [b]) => {
+    const ia = catOrder.indexOf(a);
+    const ib = catOrder.indexOf(b);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+  })
+  .map(([name, posts]) => ({ name, posts }));
+
+// 获取当前文章的 category（子栏目名）
+const currentCategory = getArticleCategory(entryPath);
+
+// 获取同 category 的所有文章，按 order 排序
+const categoryPosts = allPosts
+  .filter((p) => {
+    const cat = p.data.category || (p.data.tags[0] || "");
+    return cat === currentCategory && p.id !== entry.id;
+  })
+  .sort((a, b) => (a.data.order ?? 999) - (b.data.order ?? 999));
+
+// 当前文章在 category 中的位置（通过 order 比较）
+const currentOrder = entry.data.order ?? 999;
+const prevPost = categoryPosts.filter(p => (p.data.order ?? 999) < currentOrder).pop() || null;
+const nextPost = categoryPosts.filter(p => (p.data.order ?? 999) > currentOrder)[0] || null;
 ---
 
 <BaseLayout
@@ -61,9 +102,9 @@ const nextPost = currentIndex > 0 ? allSorted[currentIndex - 1] : null;
   <div class="article-wrapper">
     <!-- 左侧：专题目录 -->
     {
-      topicPosts.length > 0 && (
+      modulePosts.length > 0 && (
         <aside class="article-sidebar-left">
-          <TopicSidebar posts={topicPosts} currentTag={primaryTag} currentSlug={entry.id} />
+          <TopicSidebar posts={modulePosts} currentTag={moduleName} currentSlug={entry.id} moduleName={moduleName} categoryGroups={categoryGroups} />
         </aside>
       )
     }
@@ -122,6 +163,38 @@ const nextPost = currentIndex > 0 ? allSorted[currentIndex - 1] : null;
             )
           }
         </div>
+
+        {
+          categoryPosts.length > 0 && (
+            <nav class="prev-next-nav">
+              {prevPost ? (
+                <a href={`/blog/${prevPost.id}/`} class="prev-next-link prev-next-link--prev">
+                  <span class="pn-dir">← 上一篇</span>
+                  <span class="pn-title">{prevPost.data.title}</span>
+                  <span class="pn-cat">{currentCategory}</span>
+                </a>
+              ) : (
+                <div class="prev-next-link prev-next-link--placeholder"></div>
+              )}
+              {nextPost ? (
+                <a href={`/blog/${nextPost.id}/`} class="prev-next-link prev-next-link--next">
+                  <span class="pn-dir">下一篇 →</span>
+                  <span class="pn-title">{nextPost.data.title}</span>
+                  <span class="pn-cat">{currentCategory}</span>
+                </a>
+              ) : (
+                <div class="prev-next-end">
+                  <span class="pn-end-icon">🎉</span>
+                  <div>
+                    <p class="pn-end-text">你已读完「{currentCategory}」的全部内容</p>
+                    <a href={`/modules/${entryModuleDir}/`} class="pn-end-link">去模块概览页 →</a>
+                  </div>
+                </div>
+              )}
+            </nav>
+          )
+        }
+
         <div class="post-share">
           <span>分享：</span>
           <a href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(siteUrl + canonicalURL)}&text=${encodeURIComponent(entry.data.title)}`} target="_blank" rel="noopener noreferrer" class="share-link">Twitter</a>
@@ -129,6 +202,8 @@ const nextPost = currentIndex > 0 ? allSorted[currentIndex - 1] : null;
         </div>
 
       </footer>
+
+      <WalineComments path={canonicalURL} />
     </article>
 
     <!-- 右侧：文章目录 TOC -->
@@ -196,12 +271,26 @@ const nextPost = currentIndex > 0 ? allSorted[currentIndex - 1] : null;
     }
   }
 
-  /* 移动端：折叠显示在文章顶部 */
+  /* 移动端：禁止水平滚动，隐藏侧边栏 */
   @media (max-width: 1023px) {
+    :global(body) {
+      overflow-x: hidden;
+    }
     .article-sidebar-left {
-      display: block;
-      width: 100%;
-      margin-bottom: 1.5rem;
+      display: none;
+    }
+    .article-sidebar-right {
+      display: none;
+    }
+    .article-main {
+      flex: 1 1 100%;
+      max-width: 100%;
+    }
+    #tts-trigger {
+      display: none !important;
+    }
+    #tts-player {
+      display: none !important;
     }
   }
 
@@ -727,8 +816,8 @@ const nextPost = currentIndex > 0 ? allSorted[currentIndex - 1] : null;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1rem;
-    margin-top: 1.25rem;
-    padding-top: 1.25rem;
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
     border-top: 1px solid var(--color-border);
   }
   @media (max-width: 500px) {
@@ -739,27 +828,32 @@ const nextPost = currentIndex > 0 ? allSorted[currentIndex - 1] : null;
   .prev-next-link {
     display: flex;
     flex-direction: column;
-    padding: 0.75rem 1rem;
-    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    border-radius: 10px;
     border: 1px solid var(--color-border);
     background: var(--color-card-bg);
     text-decoration: none;
     transition: all 0.2s ease;
+    gap: 0.25rem;
   }
   .prev-next-link:hover {
     border-color: var(--color-primary);
-    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    box-shadow: 0 2px 16px rgba(var(--color-primary), 0.08);
   }
-  .prev-next-link.disabled {
+  .prev-next-link--placeholder {
     visibility: hidden;
   }
-  .pn-label {
-    font-size: 0.75rem;
-    color: var(--color-text-secondary);
-    margin-bottom: 0.25rem;
+  .prev-next-link--next {
+    text-align: right;
+  }
+  .pn-dir {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    letter-spacing: 0.02em;
   }
   .pn-title {
-    font-size: 0.88rem;
+    font-size: 0.92rem;
     font-weight: 600;
     color: var(--color-text);
     line-height: 1.4;
@@ -768,8 +862,44 @@ const nextPost = currentIndex > 0 ? allSorted[currentIndex - 1] : null;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .next-link {
-    text-align: right;
+  .prev-next-link:hover .pn-title {
+    color: var(--color-primary);
+  }
+  .pn-cat {
+    font-size: 0.72rem;
+    color: var(--color-text-secondary);
+    margin-top: 0.1rem;
+    opacity: 0.6;
+  }
+
+  /* ====== 读完引导 ====== */
+  .prev-next-end {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border-radius: 10px;
+    border: 1px dashed var(--color-border);
+    background: color-mix(in srgb, var(--color-primary) 4%, var(--color-card-bg));
+  }
+  .pn-end-icon {
+    font-size: 1.5rem;
+    flex-shrink: 0;
+  }
+  .pn-end-text {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text);
+    margin-bottom: 0.3rem;
+  }
+  .pn-end-link {
+    font-size: 0.8rem;
+    color: var(--color-primary);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .pn-end-link:hover {
+    text-decoration: underline;
   }
 
   /* ====== 标签区调整 ====== */

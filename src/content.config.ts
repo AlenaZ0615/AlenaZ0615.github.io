@@ -10,6 +10,8 @@ const blog = defineCollection({
     heroImage: z.string().optional(),
     tags: z.array(z.string()).default([]),
     subgroup: z.string().optional(),
+    category: z.string().optional(),
+    order: z.number().optional(),
     group: z.array(z.string()).optional(),
     draft: z.boolean().default(false),
   }),

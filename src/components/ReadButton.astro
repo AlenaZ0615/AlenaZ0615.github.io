@@ -283,6 +283,21 @@
     init() {
       if (!this.synth || !this.trigger) return;
 
+      // 检测语音支持情况
+      const detectVoices = () => {
+        const voices = this.synth.getVoices();
+        const hasZh = voices.some(v => v.lang.startsWith("zh"));
+        if (voices.length > 0 && !hasZh) {
+          this.trigger.title = "未检测到中文语音包，请在系统设置中安装";
+          this.trigger.style.opacity = "0.5";
+        }
+      };
+      detectVoices();
+      this.synth.onvoiceschanged = () => {
+        this.populateVoices();
+        detectVoices();
+      };
+
       const content = document.querySelector(".post-content");
       if (!content) return;
 
@@ -291,7 +306,7 @@
       els.forEach((el) => {
         const text = el.textContent?.trim();
         if (text && text.length > 1) {
-          this.paragraphs.push({ el, text });
+          this.paragraphs.push({ el, text: this.stripEmoji(text) });
         }
       });
 
@@ -300,8 +315,7 @@
       this.trigger.style.display = "";
 
       // 填充语音列表
-      this.populateVoices();
-      this.synth.onvoiceschanged = () => this.populateVoices();
+      setTimeout(() => this.populateVoices(), 100);
 
       this.trigger.addEventListener("click", () => this.toggle());
       if (this.playBtn) this.playBtn.addEventListener("click", () => this.playPause());
@@ -383,6 +397,10 @@
       this.updatePlayIcon();
       this.updateProgress(0, 0);
       this.clearHighlight();
+    }
+
+    stripEmoji(text) {
+      return text.replace(/[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{200D}\u{2B50}\u{2934}\u{2935}\u{25AA}\u{25AB}\u{25FB}\u{25FC}\u{25FD}\u{25FE}\u{2B1B}\u{2B1C}\u{25B6}\u{25C0}\u{23CF}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}\u{231A}\u{231B}\u{2328}\u{23F0}\u{23F3}]/gu, "").trim();
     }
 
     speakCurrent() {

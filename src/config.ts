@@ -13,7 +13,7 @@ export const modules: ModuleInfo[] = [
     name: "她·觉醒",
     slug: "awakening",
     desc: "女性主义入门第一课——澄清误解，厘清概念，迈出觉醒第一步。",
-    tags: ["入门指南", "核心概念", "性转实验室", "中国女权史"],
+    tags: ["入门指南", "概念词典", "翻转世界", "中国女权史"],
     color: "#f97316",
   },
   {
