@@ -52,8 +52,8 @@ export const navOrder: Record<string, NavOrderConfig> = {
 export const moduleCategoryOrder: Record<string, string[]> = {
   "awakening":    ["入门指南", "概念词典", "翻转世界", "中国女权史"],
   "portraits":    ["神话传说", "历史人物", "近代先驱", "当代榜样", "普通女性"],
-  "rights":       ["法律常识", "职场权益", "婚姻家庭", "人身安全", "生育权益"],
-  "records":      ["政策法规", "社会事件", "数据统计", "时间线档案"],
+  "rights":       ["职场权益", "婚姻家庭", "人身安全", "生育权益"],
+  "records":      ["政策法规", "社会事件", "数据统计"],
   "growth":       ["身心健康", "书影推荐", "生活提案"],
   "perspectives": ["深度评论", "红黑榜", "国际观察"],
 };

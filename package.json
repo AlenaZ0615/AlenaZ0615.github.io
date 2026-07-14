@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "ink": "node compile-ink.cjs",
+    "ink": "node compile-ink.mjs",
+    "build:ink": "node compile-ink.mjs && astro build",
     "build": "astro build",
     "preview": "astro preview"
   },

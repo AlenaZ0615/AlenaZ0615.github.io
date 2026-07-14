@@ -380,16 +380,10 @@
 
   .search-result-title {
     font-weight: 700;
-    color: #111;
+    color: var(--color-text);
     font-size: clamp(0.92rem, 2vw, 1rem);
     margin-bottom: 0.25rem;
     line-height: 1.4;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .search-result-title {
-      color: #e8e8ed;
-    }
   }
 
   .search-result-desc {
@@ -403,12 +397,6 @@
     overflow: hidden;
   }
 
-  @media (prefers-color-scheme: dark) {
-    .search-result-desc {
-      color: #7a7a85;
-    }
-  }
-
   .search-result-meta {
     font-size: clamp(0.68rem, 1.4vw, 0.73rem);
     color: #bbb;
@@ -416,12 +404,6 @@
     gap: 0.5rem;
     align-items: center;
     flex-wrap: wrap;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .search-result-meta {
-      color: #5a5a66;
-    }
   }
 
   @media (min-width: 640px) {
@@ -438,14 +420,8 @@
   .search-score {
     margin-left: auto;
     font-size: 0.65rem;
-    color: #ccc;
+    color: var(--color-text-secondary);
     font-weight: 500;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .search-score {
-      color: #555;
-    }
   }
 
   .search-highlight {
@@ -455,10 +431,20 @@
     padding: 0 2px;
   }
 
-  @media (prefers-color-scheme: dark) {
-    .search-highlight {
-      background-color: #854d0e;
-      color: #fef9c3;
-    }
-  }
+  /* 手动主题覆盖搜索结果配色 */
+  :root[data-theme="light"] .search-result-title { color: var(--color-text); }
+  :root[data-theme="light"] .search-result-desc { color: var(--color-text-secondary); }
+  :root[data-theme="light"] .search-result-meta { color: var(--color-text-secondary); }
+  :root[data-theme="light"] .search-score { color: #999; }
+  :root[data-theme="light"] .search-highlight { background-color: #fef08a; color: #713f12; }
+  :root[data-theme="dark"] .search-result-title { color: #e8e8ed; }
+  :root[data-theme="dark"] .search-result-desc { color: #7a7a85; }
+  :root[data-theme="dark"] .search-result-meta { color: #5a5a66; }
+  :root[data-theme="dark"] .search-score { color: #555; }
+  :root[data-theme="dark"] .search-highlight { background-color: #854d0e; color: #fef9c3; }
+  :root[data-theme="green"] .search-result-title { color: #2c3a2b; }
+  :root[data-theme="green"] .search-result-desc { color: #5e6e58; }
+  :root[data-theme="green"] .search-result-meta { color: #5e6e58; }
+  :root[data-theme="green"] .search-score { color: #6f8a64; }
+  :root[data-theme="green"] .search-highlight { background-color: #b7d6a8; color: #20301d; }
 </style>

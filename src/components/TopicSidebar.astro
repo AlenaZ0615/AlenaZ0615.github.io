@@ -313,12 +313,10 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 0.45rem 1rem 0.45rem 0.75rem;
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: var(--color-primary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    padding: 0.45rem 0.5rem 0.45rem 0.5rem; /* 统一左侧内边距 */
+    font-size: 0.85rem; /* 与文章链接字号一致 */
+    font-weight: 600; /* 与 sl-lv1 一致 */
+    color: var(--color-text-secondary); /* 与其他层级颜色一致 */
     cursor: pointer;
     user-select: none;
     list-style: none;
@@ -337,6 +335,8 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
 
   .sg-chevron {
     flex-shrink: 0;
+    width: 14px; /* 统一箭头尺寸，与 sl-chevron 一致 */
+    height: 14px;
     color: var(--color-primary);
     opacity: 0.5;
     transition: transform 0.15s ease;
@@ -354,13 +354,12 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
 
   .sg-count {
     flex-shrink: 0;
-    font-size: 0.68rem;
+    font-size: 0.75rem; /* 与 sidebar-count 一致 */
     font-weight: 500;
     color: var(--color-text-secondary);
     background: var(--color-bg);
-    padding: 0.05em 0.45em;
-    border-radius: 8px;
-    opacity: 0.65;
+    padding: 0.1em 0.55em; /* 与 sidebar-count 一致 */
+    border-radius: 10px; /* 与 sidebar-count 一致 */
   }
 
   .sg-body {
@@ -372,7 +371,7 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
 
   .sidebar-link {
     display: block;
-    padding: 0.45rem 1rem 0.45rem 1.4rem;
+    padding: 0.45rem 0.5rem 0.45rem 2.5rem; /* 增加缩进，确保文章链接比分类标题更靠右 */
     font-size: 0.85rem;
     color: var(--color-text-secondary);
     text-decoration: none;

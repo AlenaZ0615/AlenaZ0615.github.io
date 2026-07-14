@@ -9,13 +9,32 @@ class InkStory extends HTMLElement {
     if (!src) return this.show("请指定 src 属性");
 
     try {
-      const res = await fetch(src);
-      const srcText = await res.text();
+      // 优先尝试加载预编译的 JSON（性能更好）
+      let storyData;
+      const jsonSrc = src.replace(/\.ink$/, '.json');
+      
+      try {
+        const res = await fetch(jsonSrc);
+        if (res.ok) {
+          storyData = await res.json();
+        }
+      } catch (e) {
+        // JSON 不存在，回退到编译 .ink
+      }
 
-      const ink = await import("https://unpkg.com/inkjs@2/dist/ink-full.mjs");
-      const compiler = new ink.Compiler(srcText);
-      // Compile() 直接返回 Story 对象，不需要 new Story()
-      this.story = compiler.Compile();
+      if (storyData) {
+        // 使用预编译的 JSON：只需轻量运行时（约 128KB，不含编译器）
+        const ink = await import("/js/ink-runtime.mjs");
+        this.story = new ink.Story(storyData);
+      } else {
+        // 回退：运行时编译 .ink 文件
+        const res = await fetch(src);
+        const srcText = await res.text();
+        const ink = await import("/js/ink-full.mjs");
+        const compiler = new ink.Compiler(srcText);
+        this.story = compiler.Compile();
+      }
+      
       this.story.onError = function(){};
       this.show();
     } catch (e) {
@@ -25,7 +44,7 @@ class InkStory extends HTMLElement {
 
   show(err) {
     try {
-      if (err) { this.innerHTML = `<p style="color:#e00;padding:40px;text-align:center;">${err}</p>`; return; }
+      if (err) { this.shadowRoot.innerHTML = `<p style="color:#e00;padding:40px;text-align:center;">${err}</p>`; return; }
       this.shadowRoot.innerHTML = this.css() + this.html();
       this.bind();
     } catch (e) {

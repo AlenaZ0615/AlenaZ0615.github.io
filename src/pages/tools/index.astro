@@ -1,0 +1,2562 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { tools, toolCategories } from "../../data/tools";
+---
+
+<BaseLayout title="工具箱" description="实用小工具合集——了解身体、管理财务、经营关系，在真实场景中练习属于你的能力。" wide>
+  <div id="tb-app">
+    <!-- ===== 顶部 ===== -->
+    <header class="tb-header">
+      <span class="tb-header-icon">🛠</span>
+      <h1 class="tb-header-title">工具箱</h1>
+      <p class="tb-header-desc">
+        实用小工具，帮你更好地了解自己、照顾身体、管理生活
+      </p>
+    </header>
+
+    <!-- ===== 选项卡 ===== -->
+    <nav class="tb-tabs" id="tb-tabs">
+      {toolCategories.map(cat => (
+        <button class="tb-tab" data-cat={cat.id} style={`--cat-color:${cat.color}`}>
+          {cat.label}
+        </button>
+      ))}
+    </nav>
+
+    <!-- ===== 工具卡片网格 ===== -->
+    <div class="tb-grid-wrap" id="tb-grid-wrap">
+      <div class="tb-grid" id="tb-grid">
+        {tools.map(tool => (
+          <button
+            class="tb-card"
+            data-tool={tool.id}
+            data-cat={tool.category}
+            data-ph={tool.id.startsWith("ph-")}
+          >
+            <span class="tb-card-emoji">{tool.emoji}</span>
+            <span class="tb-card-title">{tool.title}</span>
+            <span class="tb-card-desc">{tool.description}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <!-- ===== 工具容器（点击卡片后展开） ===== -->
+    <div class="tb-tool-wrap" id="tb-tool-wrap" hidden>
+      <button class="tb-back-btn" id="tb-back-btn">← 返回工具列表</button>
+      <div class="tb-tool-body" id="tb-tool-body"></div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script define:vars={{ tools }}>
+// ============================================================
+//  工具渲染器
+//  每个函数接收 container (HTMLElement)，把工具的 UI 渲染进去
+// ============================================================
+
+const $ = id => document.getElementById(id);
+
+function renderBmi(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-header">
+        <span class="tt-emoji">📐</span>
+        <div>
+          <h2 class="tt-title">BMI 计算器</h2>
+          <p class="tt-desc">身体质量指数（BMI）是衡量体型是否健康的基础指标。输入你的数据，看看在什么范围。</p>
+        </div>
+      </div>
+      <div class="tt-form">
+        <div class="ti-group">
+          <label class="ti-label">身高 <span class="ti-unit-text">(cm)</span></label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="bmi-height" type="number" value="165" min="100" max="220">
+            <span class="ti-suffix">cm</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">体重 <span class="ti-unit-text">(kg)</span></label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="bmi-weight" type="number" value="55" min="20" max="200" step="0.1">
+            <span class="ti-suffix">kg</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">腰围 <span class="ti-unit-text">(cm，可选)</span></label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="bmi-waist" type="number" value="" min="40" max="150" placeholder="不填则跳过">
+            <span class="ti-suffix">cm</span>
+          </div>
+        </div>
+        <button class="tt-btn" id="bmi-calc">计算 BMI</button>
+      </div>
+      <div class="tt-result tc-bmi" id="bmi-result" hidden>
+        <div class="bmi-hero">
+          <div class="bmi-number" id="bmi-val">—</div>
+          <span class="bmi-unit">kg/m²</span>
+        </div>
+        <div class="bmi-badge-wrap">
+          <span class="bmi-badge" id="bmi-cat">—</span>
+        </div>
+        <div class="bmi-health-row" id="bmi-waist-row" hidden>
+          <span class="bmi-health-label">腰围健康风险</span>
+          <span class="bmi-health-value" id="bmi-waist-risk">—</span>
+        </div>
+        <div class="bmi-note-box" id="bmi-note"></div>
+        <div id="bmi-ideal" hidden style="margin-top:0.8rem;padding:0.7rem 0.85rem;background:#f8fafc;border-radius:10px;border:1px solid #e5e7eb">
+          <div style="font-weight:600;font-size:0.92rem;color:#374151;margin-bottom:0.3rem">🎯 你的健康体重范围（BMI 18.5~24）</div>
+          <div id="bmi-ideal-range" style="font-size:1.3rem;font-weight:700;color:#10b981">—</div>
+          <div id="bmi-ideal-sub" style="font-size:0.82rem;color:#6b7280;margin-top:0.2rem"></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const $ = id => document.getElementById(id);
+
+  function calc() {
+    const h = parseFloat($("bmi-height").value);
+    const w = parseFloat($("bmi-weight").value);
+    const waist = parseFloat($("bmi-waist").value);
+
+    if (!h || !w || h <= 0 || w <= 0) {
+      $("bmi-result").hidden = true;
+      return;
+    }
+
+    const bmi = w / ((h / 100) ** 2);
+    const rounded = bmi.toFixed(1);
+
+    let cat, color, note;
+    if (bmi < 18.5) {
+      cat = "偏瘦"; color = "#f59e0b";
+      note = "偏瘦可能影响月经规律和骨密度。建议均衡饮食，适当增加优质蛋白摄入。";
+    } else if (bmi < 24) {
+      cat = "正常"; color = "#10b981";
+      note = "体重在健康范围内。继续保持均衡饮食和适量运动就好。";
+    } else if (bmi < 28) {
+      cat = "超重"; color = "#f97316";
+      note = "超重可能增加心血管负担。建议调整饮食结构，增加有氧运动。";
+    } else {
+      cat = "肥胖"; color = "#ef4444";
+      note = "肥胖与多种慢性病风险相关。建议咨询医生或营养师制定健康管理计划。";
+    }
+
+    $("bmi-val").textContent = rounded;
+    $("bmi-cat").textContent = cat;
+    $("bmi-cat").style.backgroundColor = color + "18";
+    $("bmi-cat").style.color = color;
+    $("bmi-cat").style.borderColor = color + "40";
+
+    // 腰围风险
+    if (waist && waist > 0) {
+      $("bmi-waist-row").hidden = false;
+      const risk = waist >= 85 ? "⚠️ 中心性肥胖风险较高（女性腰围 ≥85cm）" : "✅ 腰围在健康范围内（女性 <85cm）";
+      $("bmi-waist-risk").textContent = risk;
+    } else {
+      $("bmi-waist-row").hidden = true;
+    }
+
+    // 体脂参考
+    const ageHint = "18-39岁女性健康体脂率：21%~33%；40岁以后：23%~35%。体脂比BMI更能反映真实健康状况。";
+    $("bmi-note").textContent = note + " " + ageHint;
+
+    // 健康体重范围（合并自 ideal-weight 工具）
+    const hM = h / 100;
+    const minW = (18.5 * hM * hM).toFixed(1);
+    const maxW = (24 * hM * hM).toFixed(1);
+    const idealW = (21.5 * hM * hM).toFixed(1);
+    $("bmi-ideal-range").textContent = minW + " ~ " + maxW + " kg";
+    $("bmi-ideal-sub").textContent = "理想参考点 " + idealW + " kg · Devine 公式(女性) ≈ " + (45.5 + 0.9 * (h - 152)).toFixed(1) + " kg";
+    $("bmi-ideal").hidden = false;
+
+    $("bmi-result").hidden = false;
+  }
+
+  $("bmi-calc").onclick = calc;
+  calc(); // 默认值立即计算
+}
+
+function renderBmr(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-header">
+        <span class="tt-emoji">🔥</span>
+        <div>
+          <h2 class="tt-title">基础代谢计算器</h2>
+          <p class="tt-desc">基础代谢（BMR）是身体静息时消耗的热量。结合活动水平，算出每日总消耗（TDEE），帮你科学管理体重。</p>
+        </div>
+      </div>
+      <div class="tt-form">
+        <div class="ti-group">
+          <label class="ti-label">年龄</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="bmr-age" type="number" value="28" min="10" max="100">
+            <span class="ti-suffix">岁</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">身高 <span class="ti-unit-text">(cm)</span></label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="bmr-height" type="number" value="165" min="100" max="220">
+            <span class="ti-suffix">cm</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">体重 <span class="ti-unit-text">(kg)</span></label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="bmr-weight" type="number" value="55" min="20" max="200" step="0.1">
+            <span class="ti-suffix">kg</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">活动水平</label>
+          <div class="ti-wrap">
+            <select class="ti-input" id="bmr-activity">
+              <option value="1.2">久坐不动（几乎不运动）</option>
+              <option value="1.375">轻度活动（每周1-3天运动）</option>
+              <option value="1.55" selected>中度活动（每周3-5天运动）</option>
+              <option value="1.725">高度活动（每周6-7天运动）</option>
+              <option value="1.9">极高度活动（体力工作/每天高强度训练）</option>
+            </select>
+          </div>
+        </div>
+        <button class="tt-btn" id="bmr-calc">计算基础代谢</button>
+      </div>
+      <div class="tt-result tr-card" id="bmr-result" hidden>
+        <div class="tr-row">
+          <span class="tr-label">基础代谢 (BMR)</span>
+          <span class="tr-value" id="bmr-val">— <span class="tr-sub">kcal/天</span></span>
+        </div>
+        <div class="tr-row">
+          <span class="tr-label">每日总消耗 (TDEE)</span>
+          <span class="tr-value" id="tdee-val">— <span class="tr-sub">kcal/天</span></span>
+        </div>
+        <div class="tr-suggest" id="bmr-suggest"></div>
+      </div>
+    </div>
+  `;
+
+  const $ = id => document.getElementById(id);
+
+  function calc() {
+    const age = parseInt($("bmr-age").value);
+    const h = parseFloat($("bmr-height").value);
+    const w = parseFloat($("bmr-weight").value);
+    const activity = parseFloat($("bmr-activity").value);
+
+    if (!age || !h || !w) { $("bmr-result").hidden = true; return; }
+
+    // Mifflin-St Jeor (女性)
+    const bmr = 10 * w + 6.25 * h - 5 * age - 161;
+    const tdee = bmr * activity;
+
+    $("bmr-val").innerHTML = Math.round(bmr) + ' <span class="tr-sub">kcal/天</span>';
+    $("tdee-val").innerHTML = Math.round(tdee) + ' <span class="tr-sub">kcal/天</span>';
+
+    const maintain = Math.round(tdee);
+    const lose = Math.round(tdee - 350);
+    const gain = Math.round(tdee + 300);
+
+    $("bmr-suggest").innerHTML = `
+      <div class="tr-suggest-title">参考建议</div>
+      <div class="ts-row">🍽 维持体重：每日约 <strong>${maintain}</strong> kcal</div>
+      <div class="ts-row">📉 健康减重：每日约 <strong>${lose}</strong> kcal（-350kcal）</div>
+      <div class="ts-row">📈 健康增重：每日约 <strong>${gain}</strong> kcal（+300kcal）</div>
+      <div class="ts-foot">⚠️ 以上为估算值，实际需求因人而异。孕期/哺乳期需要额外热量。</div>
+    `;
+    $("bmr-result").hidden = false;
+  }
+
+  $("bmr-calc").onclick = calc;
+  calc();
+}
+
+function renderCycle(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-header">
+        <span class="tt-emoji">🩸</span>
+        <div>
+          <h2 class="tt-title">月经周期预测</h2>
+          <p class="tt-desc">输入最近一次经期的信息，预测下几个周期的重要日期。本工具仅供参考，不构成医疗建议。</p>
+        </div>
+      </div>
+      <div class="tt-form">
+        <div class="ti-group">
+          <label class="ti-label">上次经期第一天</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="cycle-start" type="date">
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">平均周期长度 <span class="ti-unit-text">(天)</span></label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="cycle-len" type="number" value="28" min="21" max="45">
+            <span class="ti-suffix">天</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">经期持续 <span class="ti-unit-text">(天)</span></label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="cycle-period" type="number" value="5" min="2" max="10">
+            <span class="ti-suffix">天</span>
+          </div>
+        </div>
+        <button class="tt-btn" id="cycle-calc">预测周期</button>
+      </div>
+      <div class="tt-result tr-card" id="cycle-result" hidden></div>
+    </div>
+  `;
+
+  const $ = id => document.getElementById(id);
+
+  function calc() {
+    const startVal = $("cycle-start").value;
+    const cycleLen = parseInt($("cycle-len").value);
+    const periodLen = parseInt($("cycle-period").value);
+
+    if (!startVal || !cycleLen || !periodLen) { $("cycle-result").hidden = true; return; }
+
+    const start = new Date(startVal);
+    const dates = [];
+    for (let i = 1; i <= 3; i++) {
+      const nextPeriod = new Date(start);
+      nextPeriod.setDate(nextPeriod.getDate() + cycleLen * i);
+
+      const ovulation = new Date(nextPeriod);
+      ovulation.setDate(ovulation.getDate() - 14);
+
+      const ovStart = new Date(ovulation);
+      ovStart.setDate(ovStart.getDate() - 3);
+      const ovEnd = new Date(ovulation);
+      ovEnd.setDate(ovEnd.getDate() + 3);
+
+      const periodEnd = new Date(nextPeriod);
+      periodEnd.setDate(periodEnd.getDate() + periodLen - 1);
+
+      dates.push({ nextPeriod, periodEnd, ovulation, ovStart, ovEnd });
+    }
+
+    const fmt = d => `${d.getMonth() + 1}月${d.getDate()}日`;
+    const fmtFull = d => `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+
+    $("cycle-result").innerHTML = `
+      <div class="tr-note" style="margin-bottom:12px;text-align:center">
+        基于周期 ${cycleLen} 天、经期 ${periodLen} 天的预测结果
+      </div>
+      ${dates.map((d, i) => `
+        <div class="cy-card">
+          <div class="cy-card-title">第 ${i + 1} 个周期</div>
+          <div class="cy-row cy-period">🩸 经期：<strong>${fmt(d.nextPeriod)}</strong> ~ <strong>${fmt(d.periodEnd)}</strong></div>
+          <div class="cy-row cy-ov">🥚 排卵期：<strong>${fmt(d.ovStart)}</strong> ~ <strong>${fmt(d.ovEnd)}</strong></div>
+          <div class="cy-row cy-safe">✅ 安全期：经期结束后 5 天 ~ 排卵期前</div>
+          <div class="cy-foot">下次经期预计：${fmtFull(d.nextPeriod)}</div>
+        </div>
+      `).join("")}
+      <div class="tr-foot">⚠️ 周期受压力、作息、健康等多种因素影响。如有明显异常（如周期 &lt;21天 或 &gt;45天），建议咨询医生。</div>
+    `;
+    $("cycle-result").hidden = false;
+  }
+
+  // 默认设为 28 天前
+  const d = new Date();
+  d.setDate(d.getDate() - 28);
+  $("cycle-start").value = d.toISOString().split("T")[0];
+
+  $("cycle-calc").onclick = calc;
+  calc();
+}
+
+function renderSymptom(container) {
+  const symptoms = [
+    { id: "cramp", label: "腹痛/痛经", tip: "热敷下腹、喝姜茶。疼痛明显可服用布洛芬。持续加重建议就医。" },
+    { id: "headache", label: "头痛", tip: "保持充足睡眠，避免咖啡因。可轻柔按摩太阳穴。" },
+    { id: "breast", label: "乳房胀痛", tip: "穿舒适内衣，减少咖啡因摄入。通常经期后缓解。" },
+    { id: "mood", label: "情绪波动", tip: "这是激素变化的正常反应。给自己空间，和信任的人聊聊。" },
+    { id: "fatigue", label: "疲劳乏力", tip: "适当补充铁质（红肉、菠菜），保证睡眠时间。" },
+    { id: "backache", label: "腰痛", tip: "热敷腰部、轻柔拉伸。避免久坐。" },
+    { id: "nausea", label: "恶心/食欲差", tip: "少食多餐，吃清淡易消化的食物。喝温水。" },
+    { id: "insomnia", label: "失眠", tip: "睡前避免屏幕蓝光，可尝试冥想或温水泡脚。" },
+    { id: "acne", label: "皮肤长痘", tip: "保持面部清洁，避免挤痘。经期后通常会消退。" },
+    { id: "bloat", label: "腹胀/水肿", tip: "减少盐分摄入，多吃利尿食物（冬瓜、黄瓜）。" },
+  ];
+
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-header">
+        <span class="tt-emoji">📋</span>
+        <div>
+          <h2 class="tt-title">经期症状自查</h2>
+          <p class="tt-desc">勾选你本次经期出现的不适症状，获取针对性的护理建议。</p>
+        </div>
+      </div>
+      <div class="tt-form">
+        ${symptoms.map(s => `
+          <label class="sym-item">
+            <input type="checkbox" class="sym-cb" data-id="${s.id}">
+            <span class="sym-label">${s.label}</span>
+          </label>
+        `).join("")}
+        <button class="tt-btn" id="sym-check">查看建议</button>
+      </div>
+      <div class="tt-result tr-card" id="sym-result" hidden></div>
+    </div>
+  `;
+
+  const $ = id => document.getElementById(id);
+
+  $("sym-check").onclick = () => {
+    const checked = symptoms.filter(s => document.querySelector(`.sym-cb[data-id="${s.id}"]`).checked);
+    if (checked.length === 0) {
+      $("sym-result").innerHTML = `
+        <div class="tr-note" style="text-align:center">✅ 这次没有明显不适症状，继续保持良好的生活习惯！</div>
+      `;
+    } else {
+      const severity = checked.length <= 3 ? "轻度" : checked.length <= 6 ? "中度" : "重度";
+      const color = checked.length <= 3 ? "#10b981" : checked.length <= 6 ? "#f59e0b" : "#ef4444";
+
+      $("sym-result").innerHTML = `
+        <div class="tr-row">
+          <span class="tr-label">症状数量</span>
+          <span class="tr-value" style="color:${color}">${checked.length} 项 · ${severity}</span>
+        </div>
+        <div style="margin-top:12px">
+          ${checked.map(s => `
+            <div class="sym-tip">
+              <strong>${s.label}</strong>：${s.tip}
+            </div>
+          `).join("")}
+        </div>
+        ${checked.length >= 6 ? `
+          <div class="tr-foot" style="margin-top:12px;color:#ef4444">
+            ⚠️ 症状较多建议记录几个周期，如持续不适请咨询妇科医生。
+          </div>
+        ` : checked.length >= 3 ? `
+          <div class="tr-foot" style="margin-top:12px;color:#f59e0b">
+            💡 如果每次经期都出现多项症状，可以考虑咨询医生。
+          </div>
+        ` : ""}
+      `;
+    }
+    $("sym-result").hidden = false;
+  };
+}
+
+// ============================================================
+//  工具渲染器（续）
+// ============================================================
+
+/** 金额格式化（自动转换万/亿） */
+function formatMoney(n) {
+  if (isNaN(n) || n < 0) return "—";
+  if (n >= 100000000) return (n / 100000000).toFixed(2) + " 亿";
+  if (n >= 10000) return (n / 10000).toFixed(2) + " 万";
+  return Math.round(n) + " 元";
+}
+
+function renderBodyFat(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-header">
+        <span class="tt-emoji">📏</span>
+        <div>
+          <h2 class="tt-title">体脂率估算</h2>
+          <p class="tt-desc">体脂率比 BMI 更能反映真实健康状况。输入以下围度数据，用 US Navy 公式进行估算。</p>
+        </div>
+      </div>
+      <div class="tt-form">
+        <div class="ti-group">
+          <label class="ti-label">身高</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="bf-height" type="number" value="165" min="130" max="200">
+            <span class="ti-suffix">cm</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">颈围</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="bf-neck" type="number" value="32" min="20" max="50" step="0.5">
+            <span class="ti-suffix">cm</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">腰围</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="bf-waist" type="number" value="70" min="40" max="130" step="0.5">
+            <span class="ti-suffix">cm</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">臀围</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="bf-hip" type="number" value="90" min="50" max="150" step="0.5">
+            <span class="ti-suffix">cm</span>
+          </div>
+        </div>
+        <button class="tt-btn" id="bf-calc">估算体脂率</button>
+      </div>
+      <div class="tt-result tr-card" id="bf-result" hidden></div>
+    </div>
+  `;
+
+  const $ = id => document.getElementById(id);
+
+  function calc() {
+    const h = parseFloat($("bf-height").value);
+    const neck = parseFloat($("bf-neck").value);
+    const waist = parseFloat($("bf-waist").value);
+    const hip = parseFloat($("bf-hip").value);
+
+    if (!h || !neck || !waist || !hip || h <= 0 || neck <= 0 || waist <= 0 || hip <= 0) {
+      $("bf-result").hidden = true;
+      return;
+    }
+
+    const bf = 163.205 * Math.log10(waist + hip - neck) - 97.684 * Math.log10(h) - 78.387;
+    const bfNum = Math.max(8, Math.min(50, parseFloat(bf.toFixed(1))));
+
+    let cat, color, note;
+    if (bfNum < 14) {
+      cat = "必需脂肪水平"; color = "#8b5cf6";
+      note = "常见于运动员。如果月经周期正常则无需担心，否则建议关注。";
+    } else if (bfNum < 21) {
+      cat = "运动员水平"; color = "#10b981";
+      note = "体脂率理想，身体成分良好。";
+    } else if (bfNum < 25) {
+      cat = "健康水平"; color = "#3b82f6";
+      note = "体脂率处于健康范围，继续保持均衡饮食和规律运动。";
+    } else if (bfNum < 32) {
+      cat = "正常偏高"; color = "#f59e0b";
+      note = "略高于理想范围，适当增加有氧运动和力量训练有助于改善。";
+    } else if (bfNum < 39) {
+      cat = "偏高"; color = "#f97316";
+      note = "体脂率偏高，建议调整饮食结构并增加运动量。";
+    } else {
+      cat = "过高"; color = "#ef4444";
+      note = "体脂率过高，建议制定健康管理计划并咨询专业人士。";
+    }
+
+    $("bf-result").innerHTML = `
+      <div class="bmi-hero">
+        <div class="bmi-number" style="color:${color}">${bfNum}<span style="font-size:1.2rem;font-weight:500;color:#6b7280">%</span></div>
+        <span class="bmi-unit">体脂率</span>
+      </div>
+      <div class="bmi-badge-wrap">
+        <span class="bmi-badge" style="background:${color}18;color:${color};border-color:${color}40">${cat}</span>
+      </div>
+      <div class="bmi-note-box">${note}</div>
+      <div style="margin-top:1rem;font-size:0.82rem;color:#6b7280;line-height:1.7;padding:0.75rem 0.85rem;background:#fff;border-radius:10px;border:1px solid #d1fae5">
+        <strong style="color:#374151">女性体脂率参考</strong><br>
+        · 必需脂肪：10-13% · 运动员：14-20% · 健康：21-24%<br>
+        · 正常偏高：25-31% · 偏高：32-38% · 过高：&gt;39%<br>
+        <span style="color:#9ca3af">⚠️ US Navy 方法为估算值，与实际测量可能存在偏差。</span>
+      </div>
+    `;
+    $("bf-result").hidden = false;
+  }
+
+  $("bf-calc").onclick = calc;
+  calc();
+}
+
+
+function renderCompoundInterest(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-header">
+        <span class="tt-emoji">📈</span>
+        <div>
+          <h2 class="tt-title">复利计算器</h2>
+          <p class="tt-desc">算算你的钱如何随时间增长。每月定投 + 复利效应，是普通人积累财富最有力的工具。</p>
+        </div>
+      </div>
+      <div class="tt-form">
+        <div class="ti-group">
+          <label class="ti-label">本金</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="ci-principal" type="number" value="10000" min="0">
+            <span class="ti-suffix">元</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">每月定投</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="ci-monthly" type="number" value="2000" min="0">
+            <span class="ti-suffix">元/月</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">年化收益率</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="ci-rate" type="number" value="8" min="0" max="100" step="0.1">
+            <span class="ti-suffix">%</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">投资年限</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="ci-years" type="number" value="10" min="1" max="50">
+            <span class="ti-suffix">年</span>
+          </div>
+        </div>
+        <button class="tt-btn" id="ci-calc">计算收益</button>
+      </div>
+      <div class="tt-result" id="ci-result" hidden></div>
+    </div>
+  `;
+
+  const $ = id => document.getElementById(id);
+
+  function calc() {
+    const principal = parseFloat($("ci-principal").value) || 0;
+    const monthly = parseFloat($("ci-monthly").value) || 0;
+    const rate = parseFloat($("ci-rate").value) || 0;
+    const years = parseInt($("ci-years").value) || 0;
+
+    if (rate <= 0 || years <= 0) { $("ci-result").hidden = true; return; }
+
+    const r = rate / 100 / 12;
+    const n = years * 12;
+    const fvPrincipal = principal * Math.pow(1 + r, n);
+    let fvMonthly = 0;
+    if (monthly > 0 && r > 0) {
+      fvMonthly = monthly * (Math.pow(1 + r, n) - 1) / r;
+    } else if (monthly > 0) {
+      fvMonthly = monthly * n;
+    }
+    const total = fvPrincipal + fvMonthly;
+    const totalContributions = principal + monthly * n;
+    const interest = total - totalContributions;
+
+    let rows = "";
+    for (let y = 1; y <= years; y++) {
+      const m = y * 12;
+      const fvP = principal * Math.pow(1 + r, m);
+      let fvM = 0;
+      if (monthly > 0 && r > 0) fvM = monthly * (Math.pow(1 + r, m) - 1) / r;
+      const yrTotal = fvP + fvM;
+      rows += `<div class="tr-row"><span class="tr-label">第 ${y} 年</span><span class="tr-value" style="font-size:0.95rem">${formatMoney(yrTotal)}</span></div>`;
+    }
+
+    $("ci-result").innerHTML = `
+      <div class="tc-bmi" style="padding:1.5rem;border-radius:14px">
+        <div class="bmi-hero" style="padding:1rem 0">
+          <div class="bmi-number" style="color:#059669;font-size:2.4rem">${formatMoney(total)}</div>
+          <span class="bmi-unit">${years} 年后总资产</span>
+        </div>
+        <div class="bmi-health-row"><span class="bmi-health-label">总投入</span><span class="bmi-health-value" style="color:#374151">${formatMoney(totalContributions)}</span></div>
+        <div class="bmi-health-row" style="border-bottom:none"><span class="bmi-health-label">利息收益</span><span class="bmi-health-value" style="color:#10b981">${formatMoney(interest)}</span></div>
+      </div>
+      <div class="tr-suggest" style="margin-top:1rem">
+        <div class="tr-suggest-title">逐年明细</div>
+        ${rows}
+      </div>
+      <div class="bmi-note-box">
+        💡 复利的核心是时间和收益率。每月坚持定投，即使金额不大，长期积累的效果也很可观。<br>
+        📌 以上计算为估算值，实际收益会受市场波动影响。
+      </div>
+    `;
+    $("ci-result").hidden = false;
+  }
+
+  $("ci-calc").onclick = calc;
+  calc();
+}
+
+function renderSavingsGoal(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-header">
+        <span class="tt-emoji">🎯</span>
+        <div>
+          <h2 class="tt-title">储蓄目标分解器</h2>
+          <p class="tt-desc">设定一个储蓄目标，看看每月需要存多少钱、需要多久才能达成。把大目标拆解成小步骤。</p>
+        </div>
+      </div>
+      <div class="tt-form">
+        <div class="ti-group">
+          <label class="ti-label">目标金额</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="sg-target" type="number" value="100000" min="100">
+            <span class="ti-suffix">元</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">已有存款</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="sg-current" type="number" value="20000" min="0">
+            <span class="ti-suffix">元</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">目标年限</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="sg-years" type="number" value="3" min="1" max="50">
+            <span class="ti-suffix">年</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">年化收益率</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="sg-rate" type="number" value="3" min="0" max="100" step="0.1">
+            <span class="ti-suffix">%</span>
+          </div>
+        </div>
+        <button class="tt-btn" id="sg-calc">分解目标</button>
+      </div>
+      <div class="tt-result" id="sg-result" hidden></div>
+    </div>
+  `;
+
+  const $ = id => document.getElementById(id);
+
+  function calc() {
+    const target = parseFloat($("sg-target").value) || 0;
+    const current = parseFloat($("sg-current").value) || 0;
+    const years = parseInt($("sg-years").value) || 0;
+    const rate = parseFloat($("sg-rate").value) || 0;
+
+    if (target <= 0 || years <= 0) { $("sg-result").hidden = true; return; }
+
+    if (current >= target) {
+      $("sg-result").innerHTML = `<div class="tr-note" style="text-align:center;font-size:1rem;padding:2rem">🎉 已有存款已达到目标金额！</div>`;
+      $("sg-result").hidden = false;
+      return;
+    }
+
+    const r = rate / 100 / 12;
+    const n = years * 12;
+    const fvCurrent = r > 0 ? current * Math.pow(1 + r, n) : current;
+    let monthly;
+    if (r > 0 && fvCurrent < target) {
+      monthly = (target - fvCurrent) * r / (Math.pow(1 + r, n) - 1);
+    } else if (r <= 0) {
+      monthly = (target - current) / n;
+    } else {
+      monthly = 0;
+    }
+    monthly = Math.max(0, monthly);
+    const totalSaved = monthly * n;
+    const finalTotal = r > 0 ? current * Math.pow(1 + r, n) + monthly * (Math.pow(1 + r, n) - 1) / r : current + totalSaved;
+    const interestEarned = finalTotal - current - totalSaved;
+
+    $("sg-result").innerHTML = `
+      <div class="tc-bmi" style="padding:1.5rem;border-radius:14px">
+        <div class="bmi-hero" style="padding:0.5rem 0">
+          <div class="bmi-number" style="color:#059669;font-size:2.2rem">${formatMoney(monthly)}</div>
+          <span class="bmi-unit">每月需储蓄</span>
+        </div>
+        <div class="bmi-health-row"><span class="bmi-health-label">每周约需</span><span class="bmi-health-value" style="color:#374151">${formatMoney(monthly * 12 / 52)}</span></div>
+        <div class="bmi-health-row" style="border-bottom:none"><span class="bmi-health-label">每日约需</span><span class="bmi-health-value" style="color:#374151">${formatMoney(monthly * 12 / 365)}</span></div>
+      </div>
+      <div class="tr-suggest" style="margin-top:1rem">
+        <div class="tr-suggest-title">储蓄概览</div>
+        <div class="tr-row"><span class="tr-label">目标金额</span><span class="tr-value" style="font-size:1rem">${formatMoney(target)}</span></div>
+        <div class="tr-row"><span class="tr-label">已有存款（含收益）</span><span class="tr-value" style="font-size:1rem">${formatMoney(fvCurrent)}</span></div>
+        <div class="tr-row"><span class="tr-label">计划储蓄总额</span><span class="tr-value" style="font-size:1rem">${formatMoney(totalSaved)}</span></div>
+        <div class="tr-row" style="border-bottom:none"><span class="tr-label">预计总收益</span><span class="tr-value" style="font-size:1rem;color:#10b981">${formatMoney(Math.max(0, interestEarned))}</span></div>
+      </div>
+      <div class="bmi-note-box" style="margin-top:1rem">
+        💡 将大目标拆解为每月、每周的小目标，会让实现路径更清晰。<br>
+        📌 如果每月储蓄金额超出承受范围，可以延长目标年限或调整目标金额。
+      </div>
+    `;
+    $("sg-result").hidden = false;
+  }
+
+  $("sg-calc").onclick = calc;
+  calc();
+}
+
+function renderAssetAllocation(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-header">
+        <span class="tt-emoji">🏦</span>
+        <div>
+          <h2 class="tt-title">理财配置建议</h2>
+          <p class="tt-desc">根据你的年龄、风险偏好和投资期限，生成个性化资产配置方案，帮你更理性地分配资金。</p>
+        </div>
+      </div>
+      <div class="tt-form">
+        <div class="ti-group">
+          <label class="ti-label">你的年龄</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="aa-age" type="number" value="28" min="18" max="80">
+            <span class="ti-suffix">岁</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">投资期限</label>
+          <div class="ti-wrap">
+            <select class="ti-input" id="aa-horizon">
+              <option value="short">短期（&lt;1年）</option>
+              <option value="mid" selected>中期（1-3年）</option>
+              <option value="long">中长期（3-5年）</option>
+              <option value="vlong">长期（5年以上）</option>
+            </select>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">风险偏好</label>
+          <div class="ti-wrap">
+            <select class="ti-input" id="aa-risk">
+              <option value="conservative">保守——不想亏损，保本为主</option>
+              <option value="moderate" selected>稳健——接受小幅波动</option>
+              <option value="balanced">平衡——收益和风险平衡</option>
+              <option value="aggressive">进取——追求较高收益</option>
+              <option value="radical">激进——愿意承受较大波动</option>
+            </select>
+          </div>
+        </div>
+        <button class="tt-btn" id="aa-calc">生成配置建议</button>
+      </div>
+      <div class="tt-result" id="aa-result" hidden></div>
+    </div>
+  `;
+
+  const $ = id => document.getElementById(id);
+
+  function calc() {
+    const age = parseInt($("aa-age").value) || 30;
+    const horizon = $("aa-horizon").value;
+    const risk = $("aa-risk").value;
+
+    let stockPct = Math.max(10, Math.min(80, 100 - age));
+    const riskMap = { conservative: 0.3, moderate: 0.6, balanced: 1.0, aggressive: 1.3, radical: 1.6 };
+    const horizonMap = { short: 0.3, mid: 0.7, long: 1.0, vlong: 1.2 };
+    stockPct = Math.round(stockPct * (riskMap[risk] || 1.0) * (horizonMap[horizon] || 1.0));
+    stockPct = Math.max(0, Math.min(85, stockPct));
+
+    let cashPct, bondPct, goldPct;
+    if (stockPct <= 15)      { stockPct = 15; cashPct = 40; bondPct = 40; goldPct = 5; }
+    else if (stockPct <= 30) { stockPct = 30; cashPct = 25; bondPct = 40; goldPct = 5; }
+    else if (stockPct <= 45) { stockPct = 45; cashPct = 15; bondPct = 35; goldPct = 5; }
+    else if (stockPct <= 60) { stockPct = 60; cashPct = 10; bondPct = 25; goldPct = 5; }
+    else                     { stockPct = 75; cashPct = 5;  bondPct = 15; goldPct = 5; }
+    bondPct += 100 - stockPct - cashPct - goldPct;
+
+    const profileMap = {
+      conservative: { name: "保守型", desc: "以保本为首要目标，适合短期资金或风险承受能力较低的情况。",
+        note: "💰 货币基金、定期存款、国债逆回购是主要配置方向。资金安全性和流动性好。" },
+      moderate: { name: "稳健型", desc: "在保本基础上追求一定增值，适合中短期资金。",
+        note: "📊 以债券基金为主，搭配少量宽基指数基金。既能获得高于存款的收益，又不会承受太大波动。" },
+      balanced: { name: "平衡型", desc: "风险和收益均衡，适合中长期投资目标。",
+        note: "⚖️ 股债均衡配置，通过资产分散降低波动。长期持有效果最佳。" },
+      aggressive: { name: "进取型", desc: "追求较高收益，能承受一定波动，适合长期投资。",
+        note: "📈 以股票基金为主，适合 5 年以上的投资期限。定投可以平滑市场波动的影响。" },
+      radical: { name: "激进型", desc: "追求高收益，能承受较大波动和回撤。",
+        note: "🚀 高比例配置权益类资产，适合有投资经验且投资期限较长的情况。" },
+    };
+    const profile = profileMap[risk] || profileMap.balanced;
+
+    const allocations = [
+      { label: "权益类（股票基金/指数基金）", pct: stockPct, color: "#10b981" },
+      { label: "固收类（债券基金/国债）", pct: bondPct, color: "#3b82f6" },
+      { label: "现金类（货币基金/存款）", pct: cashPct, color: "#f59e0b" },
+      { label: "避险类（黄金/其他）", pct: goldPct, color: "#8b5cf6" },
+    ];
+
+    $("aa-result").innerHTML = `
+      <div class="tc-bmi" style="padding:1.5rem;border-radius:14px;margin-bottom:1rem">
+        <div class="bmi-hero" style="padding:0.5rem 0">
+          <span class="bmi-badge" style="background:#05966918;color:#059669;border-color:#05966940;font-size:1.1rem;padding:0.5rem 1.5rem">${profile.name}配置</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.65rem;margin-top:0.75rem">
+          ${allocations.map(a => `
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:0.25rem">
+                <span style="color:#374151">${a.label}</span>
+                <span style="font-weight:700;color:${a.color}">${a.pct}%</span>
+              </div>
+              <div style="height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden">
+                <div style="height:100%;width:${a.pct}%;background:${a.color};border-radius:4px;transition:width 0.5s"></div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+      <div class="tr-card" style="padding:1rem 1.5rem;margin-bottom:1rem">
+        <div style="font-size:0.85rem;color:#374151;line-height:1.7">${profile.desc}</div>
+      </div>
+      <div class="bmi-note-box" style="margin-top:0">
+        💡 <strong>策略建议</strong><br>
+        ${profile.note}<br><br>
+        📌 <strong>配置原则</strong><br>
+        · 年龄越小，权益比例可越高<br>
+        · 投资期限越长，权益比例可越高<br>
+        · 建议每半年做一次再平衡<br>
+        · 以上为通用参考，不构成投资建议
+      </div>
+    `;
+    $("aa-result").hidden = false;
+  }
+
+  $("aa-calc").onclick = calc;
+  calc();
+}
+
+// ── 边界感检测 ──
+function renderBoundaryCheck(container) {
+  const questions = [
+    { q: "朋友深夜找你倾诉负面情绪，你不想听时——", opts: ["直接说'今天我也很累，改天再聊'", "勉强听完但心里很不舒服", "假装没看到消息"] },
+    { q: "家人催你做不想做的事（比如相亲、换工作），你会——", opts: ["平静地说明自己的决定", "表面答应但实际不做", "大吵一架或生闷气"] },
+    { q: "同事把 ta 的活推给你，你其实很忙——", opts: ["明确拒绝，说明自己没时间", "勉强接下但加班完成", "默默做完但不开心"] },
+    { q: "伴侣/好友不经同意帮你做了重要决定——", opts: ["直接表达不满，要求尊重", "心里不舒服但不说", "觉得对方是为我好"] },
+    { q: "朋友借钱迟迟不还，你急需用钱——", opts: ["主动提起，约定还款时间", "暗示几次但不好意思直说", "算了，不好意思开口"] },
+    { q: "聚会中有人一直让你不舒服的玩笑——", opts: ["当场说'这个玩笑我不喜欢'", "笑着配合但内心反感", "以后不再和这个人来往"] },
+    { q: "你正在专注做事，有人不断打扰你——", opts: ["告诉对方'我现在需要专注，稍后再聊'", "被打断后效率下降", "忍着但越来越烦躁"] },
+    { q: "有人对你的外貌/身材发表意见——", opts: ["平静回应'我不需要这方面的建议'", "表面不在意但心里受伤", "怀疑自己是不是真的有问题"] },
+    { q: "你拒绝了别人之后感到——", opts: ["平静，因为这是合理的边界", "内疚，觉得自己太自私", "焦虑，担心关系会变差"] },
+    { q: "你觉得'别人的需求比自己的重要'——", opts: ["不同意，自己的需求同样重要", "有时候会这么想", "完全同意，习惯先照顾别人"] },
+  ];
+  // 0=健康边界, 1=偏弱, 2=缺失
+  const scoreMap = [0, 1, 2];
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">🛡️ 看看你在关系中能否守住自己的边界</div>
+      <div id="bc-quiz"></div>
+      <button class="tt-btn" id="bc-submit">查看结果</button>
+      <div class="tt-result tr-card" id="bc-result" hidden></div>
+    </div>
+  `;
+  const quizEl = $("bc-quiz");
+  questions.forEach((item, qi) => {
+    const div = document.createElement("div");
+    div.className = "bc-q";
+    div.innerHTML = `<div class="bc-qnum">Q${qi+1}</div><div class="bc-qtext">${item.q}</div>` +
+      item.opts.map((o, oi) => `<label class="bc-opt"><input type="radio" name="bc${qi}" value="${scoreMap[oi]}"><span>${o}</span></label>`).join("");
+    quizEl.appendChild(div);
+  });
+  $("bc-submit").onclick = () => {
+    let total = 0, answered = 0;
+    questions.forEach((_, qi) => {
+      const sel = document.querySelector(`input[name="bc${qi}"]:checked`);
+      if (sel) { total += +sel.value; answered++; }
+    });
+    if (answered < questions.length) { alert("请回答所有问题～"); return; }
+    const pct = Math.round((1 - total / 20) * 100);
+    let level, color, advice;
+    if (pct >= 80) { level = "边界清晰 🌟"; color = "#10b981"; advice = "你很清楚自己的底线在哪里，也能坚定地表达。这是非常健康的关系模式，继续保持！"; }
+    else if (pct >= 60) { level = "边界尚可 💪"; color = "#3b82f6"; advice = "你大部分时候能守住边界，但偶尔会因内疚或压力而妥协。练习说'不'会让你更自在。"; }
+    else if (pct >= 40) { level = "边界模糊 ⚠️"; color = "#f59e0b"; advice = "你经常把别人的需求放在自己前面，容易被消耗。建议从小事开始练习拒绝，建立'我的感受同样重要'的信念。"; }
+    else { level = "边界缺失 🚨"; color = "#ef4444"; advice = "你可能长期忽视自己的需求来迎合他人。这不是你的错，但需要被看见。建议阅读《过犹不及》(Boundaries)一书，或寻求专业支持。"; }
+    $("bc-result").innerHTML = `
+      <div class="bmi-hero">
+        <div class="bmi-number" style="color:${color}">${pct}<span style="font-size:1.2rem;font-weight:500;color:#6b7280">分</span></div>
+        <span class="bmi-unit">边界健康度</span>
+      </div>
+      <div class="bmi-badge-wrap"><span class="bmi-badge" style="background:${color}18;color:${color};border-color:${color}40">${level}</span></div>
+      <div class="bmi-note-box">${advice}</div>
+    `;
+    $("bc-result").hidden = false;
+    $("bc-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+}
+
+// ── 沟通风格测试 ──
+function renderCommunicationStyle(container) {
+  const questions = [
+    { q: "你不同意朋友的观点时——", a: "直接说出不同意见并解释原因", p: "委婉暗示或转移话题", ag: "激烈争论直到对方认同", pa: "保持沉默，不想冲突" },
+    { q: "别人批评你的工作/作品——", a: "冷静听取合理部分，不合理的直接回应", p: "表面接受但内心委屈", ag: "立刻反驳，觉得对方不懂", pa: "全盘接受，觉得自己确实不行" },
+    { q: "你需要的东西没得到（比如升职、礼物）——", a: "主动沟通，清楚表达诉求", p: "暗示对方希望 ta 能懂", ag: "愤怒抱怨，觉得不公平", pa: "算了，自己不配拥有" },
+    { q: "和朋友意见不合时——", a: "坦诚讨论，求同存异", p: "回避争论，顺着对方说", ag: "一定要说服对方", pa: "不再表达自己的看法" },
+    { q: "被误解时——", a: "立刻澄清，用事实说明", p: "解释一次后不再重复", ag: "很生气，觉得对方故意歪曲", pa: "不解释，觉得没人会理解" },
+  ];
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">💬 了解你在日常关系中的沟通模式</div>
+      <div id="cs-quiz"></div>
+      <button class="tt-btn" id="cs-submit">查看结果</button>
+      <div class="tt-result tr-card" id="cs-result" hidden></div>
+    </div>
+  `;
+  const quizEl = $("cs-quiz");
+  questions.forEach((item, qi) => {
+    const opts = [
+      { v: "a", t: item.a }, { v: "p", t: item.p }, { v: "ag", t: item.ag }, { v: "pa", t: item.pa }
+    ];
+    const div = document.createElement("div");
+    div.className = "bc-q";
+    div.innerHTML = `<div class="bc-qnum">Q${qi+1}</div><div class="bc-qtext">${item.q}</div>` +
+      opts.map(o => `<label class="bc-opt"><input type="radio" name="cs${qi}" value="${o.v}"><span>${o.t}</span></label>`).join("");
+    quizEl.appendChild(div);
+  });
+  $("cs-submit").onclick = () => {
+    const counts = { a: 0, p: 0, ag: 0, pa: 0 };
+    let answered = 0;
+    questions.forEach((_, qi) => {
+      const sel = document.querySelector(`input[name="cs${qi}"]:checked`);
+      if (sel) { counts[sel.value]++; answered++; }
+    });
+    if (answered < questions.length) { alert("请回答所有问题～"); return; }
+    const styles = {
+      a: { name: "自信型沟通 🌟", color: "#10b981", desc: "你能清晰、尊重地表达自己的想法和需求，同时也愿意倾听他人。这是最健康的沟通方式。", tip: "继续保持！你可以尝试在更复杂的场景中练习，比如职场谈判或亲密关系中的深层对话。" },
+      p: { name: "被动型沟通 😶", color: "#f59e0b", desc: "你倾向于压抑自己的需求，避免冲突，但内心可能积累了不少委屈。", tip: "试着从小事开始表达真实想法，比如'其实我想换个餐厅'。记住：表达需求不是制造冲突，而是建立信任。" },
+      ag: { name: "攻击型沟通 🔥", color: "#ef4444", desc: "你习惯用强势的方式表达自己，容易让对方感到被攻击。", tip: "练习在开口前深呼吸，把'你总是...'换成'我感到...'。对方的感受和你的观点一样重要。" },
+      pa: { name: "消极回避型 🫥", color: "#8b5cf6", desc: "你倾向于完全退出沟通，但这会让问题积压，关系逐渐疏远。", tip: "你值得被听见。可以从文字沟通开始（写信/发消息），慢慢建立表达的信心。" },
+    };
+    let top = "a";
+    for (const k in counts) { if (counts[k] > counts[top]) top = k; }
+    const s = styles[top];
+    $("cs-result").innerHTML = `
+      <div class="bmi-hero">
+        <div class="bmi-number" style="color:${s.color};font-size:1.4rem">${s.name}</div>
+      </div>
+      <div class="bmi-note-box">${s.desc}</div>
+      <div style="margin-top:0.8rem;padding:0.75rem 0.85rem;background:#fff;border-radius:10px;border:1px solid #d1fae5;font-size:0.85rem;color:#374151;line-height:1.6">
+        <strong>💡 提升建议</strong><br>${s.tip}
+      </div>
+    `;
+    $("cs-result").hidden = false;
+    $("cs-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+}
+
+// ── 情绪劳动评估 ──
+function renderEmotionLabor(container) {
+  const items = [
+    { t: "在聚会中负责活跃气氛、照顾每个人的情绪", w: 2 },
+    { t: "朋友/家人情绪低落时，你是主要的倾听者", w: 2 },
+    { t: "需要时刻注意自己的措辞，避免让别人不高兴", w: 2 },
+    { t: "在团队中总是你来协调关系、化解矛盾", w: 2 },
+    { t: "别人默认你来记生日、安排聚会、维护社交", w: 1 },
+    { t: "工作中需要'假装开心'来维持专业形象", w: 2 },
+    { t: "经常担心别人是不是生你的气", w: 1 },
+    { t: "伴侣/家人的情绪由你来安抚", w: 2 },
+    { t: "你很难拒绝别人的情绪倾诉", w: 2 },
+    { t: "你觉得自己需要为身边人的快乐负责", w: 3 },
+    { t: "别人觉得你'总是很坚强'，你不会展示脆弱", w: 2 },
+    { t: "你经常压抑自己的负面情绪，因为不想给别人添麻烦", w: 3 },
+  ];
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">🫧 勾选你日常中存在的场景，看看隐形的情绪负担有多重</div>
+      <div id="el-items"></div>
+      <button class="tt-btn" id="el-calc">评估负担</button>
+      <div class="tt-result tr-card" id="el-result" hidden></div>
+    </div>
+  `;
+  const listEl = $("el-items");
+  items.forEach((item, i) => {
+    listEl.innerHTML += `<label class="sym-item"><input class="sym-cb" type="checkbox" data-w="${item.w}" id="el${i}"><span class="sym-label">${item.t}</span></label>`;
+  });
+  $("el-calc").onclick = () => {
+    let total = 0, checked = 0;
+    items.forEach((item, i) => {
+      if ($(`el${i}`).checked) { total += item.w; checked++; }
+    });
+    if (checked === 0) { alert("至少勾选一项才能评估～"); return; }
+    const maxW = items.reduce((s, i) => s + i.w, 0);
+    const pct = Math.round(total / maxW * 100);
+    let level, color, advice;
+    if (pct <= 25) { level = "负担较轻 🌿"; color = "#10b981"; advice = "你的情绪劳动负担在合理范围内。继续保持对自己感受的觉察。"; }
+    else if (pct <= 50) { level = "中等负担 ⚡"; color = "#3b82f6"; advice = "你承担了不少情绪劳动。注意定期给自己'情绪排毒'的时间，学会把一些责任交还给他人。"; }
+    else if (pct <= 75) { level = "负担较重 🌊"; color = "#f59e0b"; advice = "你的情绪劳动已经很明显了。建议：① 练习说'我现在没有精力听你说' ② 找到可以倾诉的对象 ③ 允许自己不开心。"; }
+    else { level = "严重超载 🚨"; color = "#ef4444"; advice = "你的情绪劳动已经严重透支了自己。这不是矫情，是真实的消耗。强烈建议：① 寻求专业心理咨询 ② 重新审视哪些'责任'其实不属于你 ③ 每天给自己留出完全独处的时间。"; }
+    $("el-result").innerHTML = `
+      <div class="bmi-hero">
+        <div class="bmi-number" style="color:${color}">${pct}<span style="font-size:1.2rem;font-weight:500;color:#6b7280">%</span></div>
+        <span class="bmi-unit">情绪劳动指数</span>
+      </div>
+      <div class="bmi-badge-wrap"><span class="bmi-badge" style="background:${color}18;color:${color};border-color:${color}40">${level}</span></div>
+      <div class="bmi-note-box">${advice}</div>
+      <div style="margin-top:0.8rem;font-size:0.82rem;color:#6b7280;line-height:1.6;padding:0.65rem 0.8rem;background:#fff;border-radius:10px;border:1px solid #e5e7eb">
+        <strong style="color:#374151">什么是情绪劳动？</strong><br>
+        情绪劳动是指在关系中默默承担的照顾他人情绪、维持氛围和谐、压抑自己感受等隐形工作。它不被看见，却真实地消耗着你。
+      </div>
+    `;
+    $("el-result").hidden = false;
+    $("el-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+}
+
+// ── 利弊分析器 ──
+function renderProsCons(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">⚖️ 把脑子里的纠结写下来，看清每个选项的全貌</div>
+      <div class="ti-group">
+        <label class="ti-label">你在纠结什么？</label>
+        <input class="ti-input" id="pc-topic" type="text" placeholder="例：要不要换工作">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:0.8rem 0">
+        <div>
+          <div style="font-weight:600;color:#10b981;margin-bottom:0.4rem;font-size:0.9rem">✅ 好处</div>
+          <div id="pc-pros"></div>
+          <button class="tt-btn" style="padding:0.35rem 0.7rem;font-size:0.78rem;margin-top:0.3rem;background:#ecfdf5;color:#059669" id="pc-add-pro">+ 添加</button>
+        </div>
+        <div>
+          <div style="font-weight:600;color:#ef4444;margin-bottom:0.4rem;font-size:0.9rem">❌ 坏处</div>
+          <div id="pc-cons"></div>
+          <button class="tt-btn" style="padding:0.35rem 0.7rem;font-size:0.78rem;margin-top:0.3rem;background:#fef2f2;color:#dc2626" id="pc-add-con">+ 添加</button>
+        </div>
+      </div>
+      <button class="tt-btn" id="pc-analyze">分析利弊</button>
+      <div class="tt-result tr-card" id="pc-result" hidden></div>
+    </div>
+  `;
+  function addRow(listId) {
+    const div = document.createElement("div");
+    div.style.cssText = "display:flex;gap:0.3rem;margin-bottom:0.3rem;align-items:center";
+    div.innerHTML = `<input class="ti-input" style="flex:1;padding:0.4rem 0.6rem;font-size:0.85rem" placeholder="写一条...">
+      <select style="padding:0.35rem;border:1px solid var(--color-border);border-radius:6px;font-size:0.78rem;background:var(--color-card-bg)">
+        <option value="3">重要</option><option value="2">一般</option><option value="1">轻微</option>
+      </select>
+      <button style="background:none;border:none;cursor:pointer;font-size:1rem;color:#9ca3af;padding:0.2rem" title="删除">✕</button>`;
+    div.querySelector("button").onclick = () => div.remove();
+    $(listId).appendChild(div);
+  }
+  $("pc-add-pro").onclick = () => addRow("pc-pros");
+  $("pc-add-con").onclick = () => addRow("pc-cons");
+  addRow("pc-pros"); addRow("pc-cons");
+  $("pc-analyze").onclick = () => {
+    const topic = $("pc-topic").value.trim() || "这个决定";
+    function getItems(listId) {
+      const rows = $(listId).querySelectorAll("div");
+      const arr = [];
+      rows.forEach(r => {
+        const text = r.querySelector("input").value.trim();
+        const w = +r.querySelector("select").value;
+        if (text) arr.push({ text, w });
+      });
+      return arr;
+    }
+    const pros = getItems("pc-pros"), cons = getItems("pc-cons");
+    if (pros.length === 0 && cons.length === 0) { alert("至少写一条好处或坏处～"); return; }
+    const proScore = pros.reduce((s, p) => s + p.w, 0);
+    const conScore = cons.reduce((s, c) => s + c.w, 0);
+    const total = proScore + conScore || 1;
+    const proPct = Math.round(proScore / total * 100);
+    const conPct = 100 - proPct;
+    let verdict, vColor;
+    if (proPct >= 65) { verdict = "倾向行动 ✅"; vColor = "#10b981"; }
+    else if (proPct >= 50) { verdict = "略偏行动，但需要关注风险"; vColor = "#3b82f6"; }
+    else if (proPct >= 35) { verdict = "利弊相当，需要更多信息"; vColor = "#f59e0b"; }
+    else { verdict = "倾向谨慎 ⚠️"; vColor = "#ef4444"; }
+    $("pc-result").innerHTML = `
+      <div style="font-weight:600;font-size:1rem;margin-bottom:0.6rem">📊 「${topic}」利弊分析</div>
+      <div style="display:flex;gap:0.5rem;margin-bottom:0.8rem">
+        <div style="flex:1;text-align:center;padding:0.6rem;background:#ecfdf5;border-radius:10px">
+          <div style="font-size:1.4rem;font-weight:700;color:#10b981">${proPct}%</div>
+          <div style="font-size:0.78rem;color:#6b7280">好处 (${pros.length}条)</div>
+        </div>
+        <div style="flex:1;text-align:center;padding:0.6rem;background:#fef2f2;border-radius:10px">
+          <div style="font-size:1.4rem;font-weight:700;color:#ef4444">${conPct}%</div>
+          <div style="font-size:0.78rem;color:#6b7280">坏处 (${cons.length}条)</div>
+        </div>
+      </div>
+      <div style="height:10px;border-radius:5px;background:#fef2f2;overflow:hidden;margin-bottom:0.6rem">
+        <div style="height:100%;width:${proPct}%;background:linear-gradient(90deg,#10b981,#34d399);border-radius:5px;transition:width 0.5s"></div>
+      </div>
+      <div style="padding:0.65rem 0.85rem;background:${vColor}10;border-radius:10px;border-left:3px solid ${vColor};font-size:0.88rem;color:#374151;line-height:1.6">
+        <strong style="color:${vColor}">${verdict}</strong><br>
+        ${proPct >= 50 ? '看起来好处更多，但别忘了那些风险——提前想好应对方案会更安心。' : '风险看起来不小，建议再收集一些信息，或者想想有没有办法降低坏处。'}
+      </div>
+    `;
+    $("pc-result").hidden = false;
+  };
+}
+
+// ── 决策树分析 ──
+function renderDecisionTree(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">🌳 把你的选择和可能的后果写下来，看清每条路</div>
+      <div class="ti-group">
+        <label class="ti-label">你需要做的决定</label>
+        <input class="ti-input" id="dt-topic" type="text" placeholder="例：毕业后留在大城市还是回老家">
+      </div>
+      <div id="dt-options"></div>
+      <button class="tt-btn" style="margin-top:0.5rem" id="dt-add-opt">+ 添加选项</button>
+      <button class="tt-btn" id="dt-analyze" style="margin-top:0.3rem">生成决策树</button>
+      <div class="tt-result" id="dt-result" hidden></div>
+    </div>
+  `;
+  function addOption() {
+    const idx = $("dt-options").children.length;
+    const div = document.createElement("div");
+    div.className = "tr-card";
+    div.style.marginBottom = "0.6rem";
+    div.innerHTML = `
+      <div style="font-weight:600;color:#8b5cf6;font-size:0.9rem;margin-bottom:0.4rem">选项 ${idx + 1}</div>
+      <div class="ti-group" style="margin-bottom:0.4rem">
+        <label class="ti-label">这个选择是</label>
+        <input class="ti-input dt-name" type="text" placeholder="例：留在大城市">
+      </div>
+      <div style="font-size:0.82rem;color:#6b7280;margin-bottom:0.3rem">可能的结果（每条写一行）</div>
+      <div class="dt-results"></div>
+      <button class="tt-btn" style="padding:0.3rem 0.6rem;font-size:0.75rem;background:#f5f3ff;color:#7c3aed" data-add="1">+ 添加结果</button>
+    `;
+    div.querySelector("[data-add]").onclick = () => addResult(div);
+    $("dt-options").appendChild(div);
+    addResult(div);
+  }
+  function addResult(optDiv) {
+    const rDiv = optDiv.querySelector(".dt-results");
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:0.3rem;margin-bottom:0.25rem;align-items:center";
+    row.innerHTML = `<input class="ti-input dt-rtext" style="flex:2;padding:0.35rem 0.5rem;font-size:0.82rem" placeholder="可能的结果">
+      <select class="dt-rtype" style="padding:0.3rem;border:1px solid var(--color-border);border-radius:6px;font-size:0.78rem;background:var(--color-card-bg)">
+        <option value="good">👍 好的</option><option value="bad">👎 坏的</option><option value="neutral">🤔 中性</option>
+      </select>
+      <button style="background:none;border:none;cursor:pointer;font-size:0.9rem;color:#9ca3af" title="删除">✕</button>`;
+    row.querySelector("button").onclick = () => row.remove();
+    rDiv.appendChild(row);
+  }
+  $("dt-add-opt").onclick = addOption;
+  addOption(); addOption();
+  $("dt-analyze").onclick = () => {
+    const topic = $("dt-topic").value.trim() || "这个决定";
+    const optDivs = $("dt-options").children;
+    let html = `<div style="font-weight:600;font-size:1rem;margin-bottom:0.8rem;text-align:center">🌳 「${topic}」决策树</div>`;
+    html += `<div style="text-align:center;padding:0.5rem;background:#f5f3ff;border-radius:10px;margin-bottom:1rem;font-size:0.9rem;color:#7c3aed;font-weight:600">📌 ${topic}</div>`;
+    Array.from(optDivs).forEach((optDiv, i) => {
+      const name = optDiv.querySelector(".dt-name").value.trim() || `选项${i+1}`;
+      const results = optDiv.querySelectorAll(".dt-results > div");
+      html += `<div class="tr-card" style="margin-bottom:0.6rem;border-left:3px solid #8b5cf6">`;
+      html += `<div style="font-weight:600;color:#8b5cf6;margin-bottom:0.3rem">→ ${name}</div>`;
+      let goodN = 0, badN = 0;
+      results.forEach(r => {
+        const text = r.querySelector(".dt-rtext").value.trim();
+        const type = r.querySelector(".dt-rtype").value;
+        if (!text) return;
+        if (type === "good") goodN++;
+        else if (type === "bad") badN++;
+        const icon = type === "good" ? "👍" : type === "bad" ? "👎" : "🤔";
+        const bg = type === "good" ? "#ecfdf5" : type === "bad" ? "#fef2f2" : "#f9fafb";
+        html += `<div style="padding:0.3rem 0.5rem;background:${bg};border-radius:6px;margin-bottom:0.2rem;font-size:0.82rem">${icon} ${text}</div>`;
+      });
+      const total = goodN + badN;
+      if (total > 0) {
+        const score = total > 0 ? Math.round(goodN / total * 100) : 50;
+        html += `<div style="margin-top:0.3rem;font-size:0.78rem;color:#6b7280">积极结果 ${score}% · 消极结果 ${100-score}%</div>`;
+      }
+      html += `</div>`;
+    });
+    html += `<div style="margin-top:0.8rem;padding:0.65rem 0.85rem;background:#f5f3ff;border-radius:10px;font-size:0.82rem;color:#6b7280;line-height:1.6">
+      💡 <strong>使用建议</strong>：决策树帮你把模糊的纠结变成可视化的路径。没有'完美选择'——选那条你最能承受风险的路。
+    </div>`;
+    $("dt-result").innerHTML = html;
+    $("dt-result").hidden = false;
+  };
+}
+
+// ── 人生阶段评估 ──
+
+// ── 每日饮水量计算 ──
+function renderDailyWater(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">🥤 根据你的体重和活动量，计算每日建议饮水量</div>
+      <div class="ti-group">
+        <label class="ti-label">体重</label>
+        <div class="ti-wrap">
+          <input class="ti-input" id="dw-weight" type="number" value="60" min="20" max="200" step="0.5">
+          <span class="ti-suffix">kg</span>
+        </div>
+      </div>
+      <div class="ti-group">
+        <label class="ti-label">活动量</label>
+        <select class="ti-input" id="dw-activity">
+          <option value="1.0">久坐不动</option>
+          <option value="1.2" selected>轻度活动（散步/办公）</option>
+          <option value="1.4">中度活动（快走/家务）</option>
+          <option value="1.6">高度活动（运动/体力劳动）</option>
+          <option value="1.8">极高活动（高强度训练）</option>
+        </select>
+      </div>
+      <div class="ti-group">
+        <label class="ti-label">气候</label>
+        <select class="ti-input" id="dw-climate">
+          <option value="0">凉爽/空调环境</option>
+          <option value="200" selected>常温</option>
+          <option value="500">炎热/干燥</option>
+        </select>
+      </div>
+      <button class="tt-btn" id="dw-calc">计算饮水量</button>
+      <div class="tt-result tr-card" id="dw-result" hidden></div>
+    </div>
+  `;
+  function calc() {
+    const w = parseFloat($("dw-weight").value);
+    const act = parseFloat($("dw-activity").value);
+    const cli = parseInt($("dw-climate").value);
+    if (!w || w <= 0) { $("dw-result").hidden = true; return; }
+    const base = w * 30;
+    const total = Math.round(base * act + cli);
+    const glasses = Math.round(total / 250);
+    $("dw-result").innerHTML = `
+      <div class="tr-row"><span class="tr-label">每日建议饮水量</span><span class="tr-value" style="color:#3b82f6;font-weight:700">${total} ml</span></div>
+      <div class="tr-row"><span class="tr-label">约等于</span><span class="tr-value">${glasses} 杯（250ml/杯）</span></div>
+      <div class="tr-row"><span class="tr-label">基础需求</span><span class="tr-value">${base} ml</span></div>
+      <div class="tr-row"><span class="tr-label">活动补充</span><span class="tr-value">${Math.round(base * (act - 1))} ml</span></div>
+      ${cli > 0 ? `<div class="tr-row"><span class="tr-label">气候补充</span><span class="tr-value">+${cli} ml</span></div>` : ''}
+      <div style="margin-top:0.8rem;padding:0.65rem 0.85rem;background:#fff;border-radius:10px;border:1px solid #dbeafe;font-size:0.82rem;color:#6b7280;line-height:1.6">
+        💡 建议少量多次饮水，不要等到口渴才喝。运动前后额外补充 200-300ml。
+      </div>
+    `;
+    $("dw-result").hidden = false;
+  }
+  $("dw-calc").onclick = calc;
+  calc();
+}
+
+// ── 卡路里速算 ──
+
+// ── 营养摄入自查 ──
+
+// ── 52周存钱挑战 ──
+function render52WeekSavings(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">💳 52周递增存钱计划，轻松养成储蓄习惯</div>
+      <div class="ti-group">
+        <label class="ti-label">起始金额（第1周存入）</label>
+        <div class="ti-wrap">
+          <input class="ti-input" id="ws-start" type="number" value="10" min="1" step="1">
+          <span class="ti-suffix">元</span>
+        </div>
+      </div>
+      <div class="ti-group">
+        <label class="ti-label">每周递增金额</label>
+        <div class="ti-wrap">
+          <input class="ti-input" id="ws-step" type="number" value="10" min="1" step="1">
+          <span class="ti-suffix">元</span>
+        </div>
+      </div>
+      <button class="tt-btn" id="ws-calc">生成计划</button>
+      <div class="tt-result tr-card" id="ws-result" hidden></div>
+    </div>
+  `;
+  $("ws-calc").onclick = () => {
+    const start = parseFloat($("ws-start").value) || 10;
+    const step = parseFloat($("ws-step").value) || 10;
+    let total = 0;
+    let rows = '';
+    for (let w = 1; w <= 52; w++) {
+      const weekAmount = start + (w - 1) * step;
+      total += weekAmount;
+      if (w <= 10 || w % 10 === 0 || w === 52) {
+        rows += `<div class="tr-row"><span class="tr-label">第 ${w} 周</span><span class="tr-value">存入 ${weekAmount} 元 | 累计 ${total.toLocaleString()} 元</span></div>`;
+      }
+    }
+    $("ws-result").innerHTML = `
+      <div class="bmi-hero">
+        <div class="bmi-number" style="color:#10b981">${total.toLocaleString()}<span style="font-size:1.2rem;font-weight:500;color:#6b7280"> 元</span></div>
+        <span class="bmi-unit">52周总储蓄</span>
+      </div>
+      <div style="max-height:300px;overflow-y:auto;margin-top:0.8rem">${rows}</div>
+      <div style="margin-top:0.8rem;padding:0.65rem 0.85rem;background:#fff;border-radius:10px;border:1px solid #d1fae5;font-size:0.82rem;color:#6b7280;line-height:1.6">
+        💡 每周递增存入，一年下来积少成多！金额可根据自身情况调整。
+      </div>
+    `;
+    $("ws-result").hidden = false;
+  };
+}
+
+// ── 收入分配建议 ──
+
+// ── 独居成本计算器 ──
+function renderLivingCost(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">🏠 估算一个人生活每月的必要开支</div>
+      <div class="ti-group">
+        <label class="ti-label">房租/房贷</label>
+        <div class="ti-wrap">
+          <input class="ti-input" id="lc-rent" type="number" value="3000" min="0" step="100">
+          <span class="ti-suffix">元/月</span>
+        </div>
+      </div>
+      <div class="ti-group">
+        <label class="ti-label">餐饮费</label>
+        <div class="ti-wrap">
+          <input class="ti-input" id="lc-food" type="number" value="2000" min="0" step="100">
+          <span class="ti-suffix">元/月</span>
+        </div>
+      </div>
+      <div class="ti-group">
+        <label class="ti-label">水电燃气网费</label>
+        <div class="ti-wrap">
+          <input class="ti-input" id="lc-utility" type="number" value="300" min="0" step="50">
+          <span class="ti-suffix">元/月</span>
+        </div>
+      </div>
+      <div class="ti-group">
+        <label class="ti-label">交通费</label>
+        <div class="ti-wrap">
+          <input class="ti-input" id="lc-transport" type="number" value="500" min="0" step="50">
+          <span class="ti-suffix">元/月</span>
+        </div>
+      </div>
+      <div class="ti-group">
+        <label class="ti-label">其他（日用品/医疗/娱乐等）</label>
+        <div class="ti-wrap">
+          <input class="ti-input" id="lc-other" type="number" value="500" min="0" step="50">
+          <span class="ti-suffix">元/月</span>
+        </div>
+      </div>
+      <button class="tt-btn" id="lc-calc">计算总成本</button>
+      <div class="tt-result tr-card" id="lc-result" hidden></div>
+    </div>
+  `;
+  $("lc-calc").onclick = () => {
+    const rent = parseFloat($("lc-rent").value) || 0;
+    const food = parseFloat($("lc-food").value) || 0;
+    const utility = parseFloat($("lc-utility").value) || 0;
+    const transport = parseFloat($("lc-transport").value) || 0;
+    const other = parseFloat($("lc-other").value) || 0;
+    const total = rent + food + utility + transport + other;
+    const items = [
+      { name: '房租/房贷', val: rent, pct: 0, color: '#ef4444' },
+      { name: '餐饮费', val: food, pct: 0, color: '#f59e0b' },
+      { name: '水电燃气网费', val: utility, pct: 0, color: '#3b82f6' },
+      { name: '交通费', val: transport, pct: 0, color: '#8b5cf6' },
+      { name: '其他', val: other, pct: 0, color: '#6b7280' },
+    ];
+    items.forEach(i => i.pct = total > 0 ? Math.round(i.val / total * 100) : 0);
+    let barsHtml = items.map(i => `
+      <div style="margin-bottom:0.5rem">
+        <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:0.2rem">
+          <span>${i.name}</span>
+          <span style="font-weight:600">${formatMoney(i.val)} (${i.pct}%)</span>
+        </div>
+        <div style="height:8px;border-radius:4px;background:#e5e7eb;overflow:hidden">
+          <div style="height:100%;width:${i.pct}%;background:${i.color};border-radius:4px;transition:width 0.5s"></div>
+        </div>
+      </div>
+    `).join('');
+    $("lc-result").innerHTML = `
+      <div class="bmi-hero">
+        <div class="bmi-number" style="color:#8b5cf6">${formatMoney(total)}</div>
+        <span class="bmi-unit">每月生活总成本</span>
+      </div>
+      <div style="margin-top:0.8rem">${barsHtml}</div>
+      <div class="tr-row" style="margin-top:0.5rem"><span class="tr-label">年度总成本</span><span class="tr-value" style="font-weight:700;color:#8b5cf6">${formatMoney(total * 12)}</span></div>
+    `;
+    $("lc-result").hidden = false;
+  };
+}
+
+// ── 社交能量测试 ──
+function renderSocialEnergy(container) {
+  const questions = [
+    { q: "周末你更想怎么过？", opts: [{ t: "和朋友聚会", s: "E" }, { t: "一个人待着", s: "I" }] },
+    { q: "在一个多人聚会上，你通常会？", opts: [{ t: "主动和很多人聊天", s: "E" }, { t: "找一两个熟人聊", s: "I" }] },
+    { q: "工作一天后，你更想？", opts: [{ t: "出去放松社交", s: "E" }, { t: "回家安静休息", s: "I" }] },
+    { q: "你更喜欢哪种沟通方式？", opts: [{ t: "面对面或电话", s: "E" }, { t: "文字消息", s: "I" }] },
+    { q: "遇到新环境时，你会？", opts: [{ t: "很快融入并结交新朋友", s: "E" }, { t: "慢慢观察再适应", s: "I" }] },
+    { q: "你思考问题时倾向于？", opts: [{ t: "和别人讨论理清思路", s: "E" }, { t: "独自思考后再表达", s: "I" }] },
+    { q: "连续社交几天后，你感觉？", opts: [{ t: "精力充沛", s: "E" }, { t: "需要独处充电", s: "I" }] },
+  ];
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">🔋 了解你的社交能量来源，是外向充电还是内向充电？</div>
+      <div id="se-quiz"></div>
+      <button class="tt-btn" id="se-submit">查看结果</button>
+      <div class="tt-result tr-card" id="se-result" hidden></div>
+    </div>
+  `;
+  const quizEl = $("se-quiz");
+  questions.forEach((item, qi) => {
+    const div = document.createElement("div");
+    div.className = "bc-q";
+    div.innerHTML = `<div class="bc-qnum">Q${qi+1}</div><div class="bc-qtext">${item.q}</div>` +
+      item.opts.map(o => `<label class="bc-opt"><input type="radio" name="se${qi}" value="${o.s}"><span>${o.t}</span></label>`).join("");
+    quizEl.appendChild(div);
+  });
+  $("se-submit").onclick = () => {
+    let eCount = 0, iCount = 0, answered = 0;
+    questions.forEach((_, qi) => {
+      const sel = document.querySelector(`input[name="se${qi}"]:checked`);
+      if (sel) { answered++; if (sel.value === "E") eCount++; else iCount++; }
+    });
+    if (answered < questions.length) { alert("请回答所有问题～"); return; }
+    const ePct = Math.round(eCount / questions.length * 100);
+    const iPct = 100 - ePct;
+    let type, color, desc;
+    if (ePct >= 70) { type = "外向型 ☀️"; color = "#f59e0b"; desc = "你从社交中获取能量，喜欢与人互动。你的能量来源是人群和热闹的氛围。建议：也给自己留一些独处反思的时间。"; }
+    else if (ePct >= 40) { type = "中间型 🌤️"; color = "#3b82f6"; desc = "你在社交和独处之间比较平衡，既能享受聚会也需要个人空间。这是很灵活的状态。"; }
+    else { type = "内向型 🌙"; color = "#8b5cf6"; desc = "你从独处中获取能量，深度思考和一对一交流让你更舒适。建议：不必强迫自己社交，找到让自己舒适的社交节奏。"; }
+    $("se-result").innerHTML = `
+      <div class="bmi-hero">
+        <div class="bmi-number" style="color:${color};font-size:1.4rem">${type}</div>
+        <span class="bmi-unit">你的社交能量类型</span>
+      </div>
+      <div style="display:flex;gap:0.5rem;margin:0.8rem 0">
+        <div style="flex:1;text-align:center;padding:0.6rem;background:#fef3c7;border-radius:10px"><div style="font-weight:700;color:#92400e">${ePct}%</div><div style="font-size:0.78rem;color:#92400e">外向</div></div>
+        <div style="flex:1;text-align:center;padding:0.6rem;background:#ede9fe;border-radius:10px"><div style="font-weight:700;color:#5b21b6">${iPct}%</div><div style="font-size:0.78rem;color:#5b21b6">内向</div></div>
+      </div>
+      <div class="bmi-note-box">${desc}</div>
+    `;
+    $("se-result").hidden = false;
+    $("se-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+}
+
+// ── 关系满意度量表 ──
+function renderRelationSatisfaction(container) {
+  const dimensions = [
+    { name: "沟通质量", desc: "你们能坦诚交流，彼此倾听" },
+    { name: "信任程度", desc: "你信任对方，也感到被信任" },
+    { name: "情感支持", desc: "在困难时能得到对方的理解和鼓励" },
+    { name: "个人空间", desc: "彼此尊重对方的独立性和个人时间" },
+    { name: "共同目标", desc: "对未来有共同的期待或方向" },
+    { name: "冲突处理", desc: "分歧时能理性讨论，不冷战不攻击" },
+    { name: "亲密感", desc: "感受到情感上的亲近和连接" },
+    { name: "公平感", desc: "付出和收获在关系中相对平衡" },
+  ];
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">💑 对你们关系的各个维度打分（1-10分），看看整体状态</div>
+      <div id="rs-items"></div>
+      <button class="tt-btn" id="rs-calc">查看结果</button>
+      <div class="tt-result tr-card" id="rs-result" hidden></div>
+    </div>
+  `;
+  const itemsEl = $("rs-items");
+  dimensions.forEach((d, i) => {
+    itemsEl.innerHTML += `
+      <div style="margin-bottom:0.8rem;padding:0.6rem 0.8rem;background:var(--color-bg-secondary);border-radius:10px">
+        <div style="font-weight:600;font-size:0.9rem;margin-bottom:0.15rem">${d.name}</div>
+        <div style="font-size:0.78rem;color:#6b7280;margin-bottom:0.4rem">${d.desc}</div>
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          <input type="range" min="1" max="10" value="5" id="rs-r${i}" style="flex:1;accent-color:#ec4899">
+          <span id="rs-v${i}" style="font-weight:700;color:#ec4899;min-width:2rem;text-align:center">5</span>
+        </div>
+      </div>
+    `;
+  });
+  dimensions.forEach((_, i) => {
+    $(`rs-r${i}`).oninput = function() { $(`rs-v${i}`).textContent = this.value; };
+  });
+  $("rs-calc").onclick = () => {
+    let total = 0;
+    const scores = dimensions.map((d, i) => {
+      const v = +$(`rs-r${i}`).value;
+      total += v;
+      return { name: d.name, score: v };
+    });
+    const avg = (total / dimensions.length).toFixed(1);
+    let level, color, advice;
+    if (avg >= 8) { level = "关系健康 🌟"; color = "#10b981"; advice = "你们的关系状态很好，继续保持开放沟通和相互尊重。"; }
+    else if (avg >= 6) { level = "尚可改善 💪"; color = "#f59e0b"; advice = "关系整体不错，但有些维度可以提升。关注低分项目，尝试和对方沟通。"; }
+    else if (avg >= 4) { level = "需要关注 ⚠️"; color = "#f97316"; advice = "关系中存在较多需要改善的地方，建议认真审视并主动做出改变。"; }
+    else { level = "需要重视 🚨"; color = "#ef4444"; advice = "关系可能正在消耗你，请认真思考这段关系是否健康，必要时寻求专业帮助。"; }
+    const weakItems = scores.filter(s => s.score <= 4);
+    let weakHtml = '';
+    if (weakItems.length > 0) {
+      weakHtml = `<div style="margin-top:0.6rem;padding:0.6rem 0.8rem;background:#fef2f2;border-radius:10px;font-size:0.82rem;color:#991b1b;line-height:1.6"><strong>需要关注的维度：</strong><br>${weakItems.map(s => `• ${s.name}（${s.score}分）`).join('<br>')}</div>`;
+    }
+    $("rs-result").innerHTML = `
+      <div class="bmi-hero">
+        <div class="bmi-number" style="color:${color}">${avg}<span style="font-size:1.2rem;font-weight:500;color:#6b7280">/10</span></div>
+        <span class="bmi-unit">${level}</span>
+      </div>
+      <div class="bmi-note-box">${advice}</div>
+      ${weakHtml}
+    `;
+    $("rs-result").hidden = false;
+    $("rs-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+}
+
+// ── 冲突处理风格测试 ──
+function renderConflictStyle(container) {
+  const questions = [
+    { q: "和亲近的人意见不同时，你通常会？",
+      avoid: "避开话题，不想正面冲突", compete: "坚持自己的立场不让步", accommodate: "让步以维持和谐", collaborate: "尝试找到双方都满意的方案", compromise: "各退一步达成折中" },
+    { q: "当别人批评你的做法时，你会？",
+      avoid: "沉默不语，事后自己消化", compete: "立刻反驳说明自己的理由", accommodate: "接受批评并改变自己", collaborate: "询问具体建议一起改进", compromise: "接受合理部分，保留自己的看法" },
+    { q: "团队合作中出现分歧，你倾向于？",
+      avoid: "让其他人去决定", compete: "努力说服别人接受我的方案", accommodate: "听从多数人的意见", collaborate: "深入讨论找到最佳方案", compromise: "提出折中方案让大家接受" },
+    { q: "当需求与对方利益冲突时，你会？",
+      avoid: "暂时回避这个问题", compete: "优先满足自己的需求", accommodate: "优先考虑对方的需求", collaborate: "探索能否同时满足双方", compromise: "寻找双方都能接受的中间地带" },
+    { q: "面对持续的矛盾，你通常？",
+      avoid: "希望问题自己消失", compete: "据理力争直到赢", accommodate: "不断退让避免冲突升级", collaborate: "耐心沟通找到根本解决方案", compromise: "做出让步换取对方的让步" },
+  ];
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">🎭 面对冲突时，你习惯用哪种方式应对？</div>
+      <div id="cs-quiz"></div>
+      <button class="tt-btn" id="cs-submit">查看结果</button>
+      <div class="tt-result tr-card" id="cs-result" hidden></div>
+    </div>
+  `;
+  const quizEl = $("cs-quiz");
+  questions.forEach((item, qi) => {
+    const opts = [
+      { t: item.avoid, s: "avoid" }, { t: item.compete, s: "compete" },
+      { t: item.accommodate, s: "accommodate" }, { t: item.collaborate, s: "collaborate" },
+      { t: item.compromise, s: "compromise" }
+    ];
+    // Shuffle options
+    for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+    const div = document.createElement("div");
+    div.className = "bc-q";
+    div.innerHTML = `<div class="bc-qnum">Q${qi+1}</div><div class="bc-qtext">${item.q}</div>` +
+      opts.map(o => `<label class="bc-opt"><input type="radio" name="csf${qi}" value="${o.s}"><span>${o.t}</span></label>`).join("");
+    quizEl.appendChild(div);
+  });
+  $("cs-submit").onclick = () => {
+    const counts = { avoid: 0, compete: 0, accommodate: 0, collaborate: 0, compromise: 0 };
+    let answered = 0;
+    questions.forEach((_, qi) => {
+      const sel = document.querySelector(`input[name="csf${qi}"]:checked`);
+      if (sel) { answered++; counts[sel.value]++; }
+    });
+    if (answered < questions.length) { alert("请回答所有问题～"); return; }
+    const styles = {
+      avoid: { name: "回避型 🫥", color: "#6b7280", desc: "你倾向于避免正面冲突，可能会压抑自己的需求。", tip: "适当的冲突是健康的。试着表达你的想法，从小事开始练习。" },
+      compete: { name: "竞争型 🔥", color: "#ef4444", desc: "你习惯坚持己见，追求赢的结果。", tip: "适当倾听对方的需求，合作往往比对抗能带来更好的结果。" },
+      accommodate: { name: "迁就型 😔", color: "#f59e0b", desc: "你倾向于牺牲自己来维持和谐。", tip: "你的需求同样重要。学会说'不'不是自私，而是自爱。" },
+      collaborate: { name: "合作型 🤝", color: "#10b981", desc: "你善于寻找双赢方案，这是最理想的冲突处理方式。", tip: "继续保持！你的沟通能力是宝贵的财富。" },
+      compromise: { name: "妥协型 ⚖️", color: "#3b82f6", desc: "你善于找到中间地带，务实解决问题。", tip: "妥协很实用，但有时也要关注是否真正满足了双方的核心需求。" },
+    };
+    let top = "avoid";
+    for (const k in counts) { if (counts[k] > counts[top]) top = k; }
+    const s = styles[top];
+    $("cs-result").innerHTML = `
+      <div class="bmi-hero">
+        <div class="bmi-number" style="color:${s.color};font-size:1.4rem">${s.name}</div>
+        <span class="bmi-unit">你的冲突处理风格</span>
+      </div>
+      <div class="bmi-note-box">${s.desc}</div>
+      <div style="margin-top:0.8rem;padding:0.65rem 0.85rem;background:#fff;border-radius:10px;border:1px solid #d1fae5;font-size:0.85rem;color:#374151;line-height:1.6">
+        <strong>💡 提升建议</strong><br>${s.tip}
+      </div>
+    `;
+    $("cs-result").hidden = false;
+    $("cs-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+}
+
+// ── SMART目标生成器 ──
+
+// ── 时间管理矩阵 ──
+function renderTimeMatrix(container) {
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-desc">⏰ 艾森豪威尔矩阵：按紧急和重要程度分类你的任务</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.8rem" id="tm-matrix">
+        <div style="background:#fef2f2;border-radius:12px;padding:0.8rem;border:1px solid #fecaca">
+          <div style="font-weight:700;color:#dc2626;font-size:0.9rem;margin-bottom:0.4rem">🔴 紧急且重要</div>
+          <div style="font-size:0.75rem;color:#991b1b;margin-bottom:0.4rem">立即做</div>
+          <div id="tm-q1"></div>
+          <button class="tt-btn" style="padding:0.3rem 0.6rem;font-size:0.75rem;margin-top:0.3rem;background:#fee2e2;color:#dc2626" data-add="q1">+ 添加</button>
+        </div>
+        <div style="background:#fef3c7;border-radius:12px;padding:0.8rem;border:1px solid #fde68a">
+          <div style="font-weight:700;color:#92400e;font-size:0.9rem;margin-bottom:0.4rem">🟡 重要不紧急</div>
+          <div style="font-size:0.75rem;color:#78350f;margin-bottom:0.4rem">计划做</div>
+          <div id="tm-q2"></div>
+          <button class="tt-btn" style="padding:0.3rem 0.6rem;font-size:0.75rem;margin-top:0.3rem;background:#fef9c3;color:#92400e" data-add="q2">+ 添加</button>
+        </div>
+        <div style="background:#dbeafe;border-radius:12px;padding:0.8rem;border:1px solid #bfdbfe">
+          <div style="font-weight:700;color:#1e40af;font-size:0.9rem;margin-bottom:0.4rem">🔵 紧急不重要</div>
+          <div style="font-size:0.75rem;color:#1e3a5f;margin-bottom:0.4rem">委托他人</div>
+          <div id="tm-q3"></div>
+          <button class="tt-btn" style="padding:0.3rem 0.6rem;font-size:0.75rem;margin-top:0.3rem;background:#dbeafe;color:#1e40af" data-add="q3">+ 添加</button>
+        </div>
+        <div style="background:#f3f4f6;border-radius:12px;padding:0.8rem;border:1px solid #e5e7eb">
+          <div style="font-weight:700;color:#6b7280;font-size:0.9rem;margin-bottom:0.4rem">⚪ 不紧急不重要</div>
+          <div style="font-size:0.75rem;color:#4b5563;margin-bottom:0.4rem">尽量消除</div>
+          <div id="tm-q4"></div>
+          <button class="tt-btn" style="padding:0.3rem 0.6rem;font-size:0.75rem;margin-top:0.3rem;background:#f3f4f6;color:#6b7280" data-add="q4">+ 添加</button>
+        </div>
+      </div>
+      <button class="tt-btn" id="tm-summary" style="margin-top:0.8rem">生成时间分配建议</button>
+      <div class="tt-result tr-card" id="tm-result" hidden></div>
+    </div>
+  `;
+  function addTask(quad) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "ti-input";
+    input.style.cssText = "width:100%;padding:0.35rem 0.5rem;font-size:0.82rem;margin-bottom:0.2rem";
+    input.placeholder = "输入任务...";
+    const wrapper = document.createElement("div");
+    wrapper.style.cssText = "display:flex;gap:0.2rem;align-items:center;margin-bottom:0.2rem";
+    wrapper.innerHTML = `<span style="font-size:0.8rem">•</span>`;
+    wrapper.appendChild(input);
+    const del = document.createElement("button");
+    del.textContent = "✕";
+    del.style.cssText = "background:none;border:none;cursor:pointer;font-size:0.8rem;color:#9ca3af;padding:0.1rem";
+    del.onclick = () => wrapper.remove();
+    wrapper.appendChild(del);
+    $("tm-" + quad).appendChild(wrapper);
+    input.focus();
+  }
+  container.querySelectorAll("[data-add]").forEach(btn => {
+    btn.onclick = () => addTask(btn.dataset.add);
+  });
+  addTask("q1"); addTask("q2");
+  $("tm-summary").onclick = () => {
+    const counts = {};
+    ['q1','q2','q3','q4'].forEach(q => {
+      const inputs = $("tm-" + q).querySelectorAll("input");
+      counts[q] = Array.from(inputs).filter(i => i.value.trim()).length;
+    });
+    const total = counts.q1 + counts.q2 + counts.q3 + counts.q4;
+    if (total === 0) { alert("请至少添加一个任务～"); return; }
+    let advice = '';
+    if (counts.q1 > 0) advice += `<div style="margin-bottom:0.4rem">🔴 <strong>${counts.q1} 件事需要立即处理</strong>——优先完成它们，不要拖延。</div>`;
+    if (counts.q2 > 0) advice += `<div style="margin-bottom:0.4rem">🟡 <strong>${counts.q2} 件重要事可以计划</strong>——为它们安排固定时间，这是最容易被忽视但最有价值的部分。</div>`;
+    if (counts.q3 > 0) advice += `<div style="margin-bottom:0.4rem">🔵 <strong>${counts.q3} 件事可以委托</strong>——看看能否交给别人或用工具自动化。</div>`;
+    if (counts.q4 > 0) advice += `<div style="margin-bottom:0.4rem">⚪ <strong>${counts.q4} 件事可以考虑删除</strong>——它们可能在消耗你宝贵的时间和精力。</div>`;
+    $("tm-result").innerHTML = `
+      <div style="font-weight:600;font-size:1rem;margin-bottom:0.6rem">📊 你的时间分配概览（共 ${total} 项任务）</div>
+      <div style="display:flex;height:12px;border-radius:6px;overflow:hidden;margin-bottom:0.8rem">
+        ${counts.q1 > 0 ? `<div style="width:${counts.q1/total*100}%;background:#ef4444"></div>` : ''}
+        ${counts.q2 > 0 ? `<div style="width:${counts.q2/total*100}%;background:#f59e0b"></div>` : ''}
+        ${counts.q3 > 0 ? `<div style="width:${counts.q3/total*100}%;background:#3b82f6"></div>` : ''}
+        ${counts.q4 > 0 ? `<div style="width:${counts.q4/total*100}%;background:#d1d5db"></div>` : ''}
+      </div>
+      <div style="font-size:0.88rem;line-height:1.7;color:#374151">${advice}</div>
+    `;
+    $("tm-result").hidden = false;
+  };
+}
+
+// ── 习惯养成计划 ──
+
+// ============================================================
+//  工具注册表
+// ============================================================
+
+const renderers = {
+  bmi: renderBmi,
+  bmr: renderBmr,
+  cycle: renderCycle,
+  symptom: renderSymptom,
+  "body-fat": renderBodyFat,
+  "compound-interest": renderCompoundInterest,
+  "savings-goal": renderSavingsGoal,
+  "asset-allocation": renderAssetAllocation,
+  "boundary-check": renderBoundaryCheck,
+  "communication-style": renderCommunicationStyle,
+  "emotion-labor": renderEmotionLabor,
+  "pros-cons": renderProsCons,
+  "decision-tree": renderDecisionTree,
+  "daily-water": renderDailyWater,
+  "52-week-savings": render52WeekSavings,
+  "living-cost": renderLivingCost,
+  "social-energy": renderSocialEnergy,
+  "relation-satisfaction": renderRelationSatisfaction,
+  "conflict-style": renderConflictStyle,
+  "time-matrix": renderTimeMatrix,
+};
+
+// ============================================================
+//  UI 控制
+// ============================================================
+
+const app = document.getElementById("tb-app");
+const tabs = document.querySelectorAll(".tb-tab");
+const grid = document.getElementById("tb-grid");
+const gridWrap = document.getElementById("tb-grid-wrap");
+const toolWrap = document.getElementById("tb-tool-wrap");
+const toolBody = document.getElementById("tb-tool-body");
+const backBtn = document.getElementById("tb-back-btn");
+const cards = document.querySelectorAll(".tb-card");
+
+let activeCategory = "body";
+
+// 选项卡切换
+tabs.forEach(tab => {
+  tab.onclick = () => {
+    tabs.forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    activeCategory = tab.dataset.cat;
+
+    cards.forEach(card => {
+      const show = card.dataset.cat === activeCategory;
+      card.hidden = !show;
+    });
+
+    // 如果工具面板开着则关掉
+    toolWrap.hidden = true;
+    gridWrap.hidden = false;
+  };
+});
+
+// 默认激活第一个 tab
+tabs[0].classList.add("active");
+
+// 按分类显示卡片
+cards.forEach(card => {
+  card.hidden = card.dataset.cat !== activeCategory;
+
+  card.onclick = () => {
+    const toolId = card.dataset.tool;
+    const renderer = renderers[toolId];
+    if (!renderer) return; // 占位工具无渲染器
+
+    toolBody.innerHTML = "";
+    renderer(toolBody);
+    gridWrap.hidden = true;
+    toolWrap.hidden = false;
+    toolWrap.scrollIntoView({ behavior: "smooth" });
+  };
+});
+
+// 返回按钮
+backBtn.onclick = () => {
+  toolWrap.hidden = true;
+  gridWrap.hidden = false;
+  gridWrap.scrollIntoView({ behavior: "smooth" });
+};
+
+// URL hash 自动打开工具（从趣味测试页跳转过来）
+function openToolFromHash() {
+  const hash = location.hash;
+  if (!hash.startsWith("#tool=")) return;
+  const toolId = hash.slice(6);
+  const card = document.querySelector(`.tb-card[data-tool="${toolId}"]`);
+  if (!card) return;
+  // 切换到对应分类 tab
+  const cat = card.dataset.cat;
+  tabs.forEach(t => {
+    t.classList.remove("active");
+    if (t.dataset.cat === cat) t.classList.add("active");
+  });
+  activeCategory = cat;
+  cards.forEach(c => { c.hidden = c.dataset.cat !== cat; });
+  // 打开工具
+  const renderer = renderers[toolId];
+  if (!renderer) return;
+  toolBody.innerHTML = "";
+  renderer(toolBody);
+  gridWrap.hidden = true;
+  toolWrap.hidden = false;
+  toolWrap.scrollIntoView({ behavior: "smooth" });
+}
+openToolFromHash();
+window.addEventListener("hashchange", openToolFromHash);
+</script>
+
+<style is:global>
+/* ===== 全局 ===== */
+#tb-app {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 0.5rem 0 3rem;
+}
+
+/* ===== 顶部横幅 ===== */
+.tb-header {
+  text-align: center;
+  padding: 2.8rem 1.5rem 2.2rem;
+  background: linear-gradient(160deg, #10b98106 0%, #10b9810c 40%, #05966908 100%);
+  border-radius: 20px;
+  margin-bottom: 1.5rem;
+  border: 1px solid #10b98114;
+  position: relative;
+  overflow: hidden;
+}
+.tb-header::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #10b981, #34d399, #10b981);
+}
+.tb-header::after {
+  content: '🛠';
+  position: absolute;
+  right: -1rem; bottom: -1rem;
+  font-size: 6rem;
+  opacity: 0.04;
+  transform: rotate(-15deg);
+  pointer-events: none;
+}
+.tb-header-icon { font-size: 2.8rem; display: block; margin-bottom: 0.4rem; }
+.tb-header-title {
+  font-size: 1.8rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #059669, #10b981);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 0.35rem;
+}
+.tb-header-desc {
+  font-size: 0.92rem;
+  color: var(--color-text-secondary);
+  max-width: 420px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+/* ===== 选项卡 ===== */
+.tb-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+  background: var(--color-bg-secondary);
+  padding: 0.4rem;
+  border-radius: 14px;
+}
+.tb-tab {
+  flex: 1;
+  min-width: 90px;
+  padding: 0.55rem 0.8rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--color-text-secondary);
+  transition: all 0.25s ease;
+  white-space: nowrap;
+}
+.tb-tab:hover {
+  color: var(--cat-color, #10b981);
+  background: color-mix(in srgb, var(--cat-color, #10b981) 6%, transparent);
+}
+.tb-tab.active {
+  color: var(--cat-color, #10b981);
+  background: var(--color-card-bg);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+
+/* ===== 卡片网格 ===== */
+.tb-grid-wrap {
+  transition: opacity 0.25s;
+}
+.tb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+}
+.tb-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 0.4rem;
+  padding: 1.25rem 1rem 1.1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-card-bg);
+  cursor: pointer;
+  transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  font-family: inherit;
+  line-height: 1.4;
+  position: relative;
+}
+.tb-card[hidden] {
+  display: none;
+}
+.tb-card:hover {
+  border-color: #10b98130;
+  box-shadow: 0 8px 28px rgba(16,185,129,0.08);
+  transform: translateY(-4px);
+}
+.tb-card:active {
+  transform: translateY(-1px);
+}
+.tb-card[data-ph="true"] {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+.tb-card[data-ph="true"]:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: var(--color-border);
+}
+.tb-card-emoji {
+  font-size: 1.3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  color: #059669;
+}
+.tb-card-title {
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--color-text);
+  margin-top: 0.1rem;
+}
+.tb-card-desc {
+  font-size: 0.76rem;
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+}
+
+/* ===== 工具容器 ===== */
+.tb-tool-wrap {
+  animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tb-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-card-bg);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-family: inherit;
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  margin-bottom: 1.25rem;
+  transition: all 0.2s ease;
+}
+.tb-back-btn:hover {
+  border-color: #10b981;
+  color: #10b981;
+  background: #10b98106;
+  transform: translateX(-2px);
+}
+
+/* ========================================================== */
+/*  工具内部 - 精致卡片布局                                    */
+/* ========================================================== */
+.tt {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 1.75rem;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.04), 0 1px 4px rgba(0,0,0,0.02);
+}
+:root[data-theme="dark"] .tt {
+  background: var(--color-card-bg);
+  border-color: var(--color-border);
+}
+@media (min-width: 640px) {
+  .tt { padding: 2rem; }
+}
+
+/* ---- 工具头部 ---- */
+.tt-header {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 2px solid #f3f4f6;
+}
+:root[data-theme="dark"] .tt-header {
+  border-bottom-color: var(--color-border);
+}
+.tt-emoji {
+  width: 3.2rem;
+  height: 3.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  border-radius: 14px;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+}
+.tt-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: 0.25rem;
+  line-height: 1.3;
+}
+.tt-desc {
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  line-height: 1.65;
+}
+
+/* ---- 表单区 ---- */
+.tt-form {
+  background: #f8faf9;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+:root[data-theme="dark"] .tt-form {
+  background: var(--color-bg-secondary);
+  border-color: var(--color-border);
+}
+
+/* 输入行容器 */
+.ti-group {
+  margin-bottom: 1rem;
+}
+.ti-group:last-of-type {
+  margin-bottom: 0.75rem;
+}
+.ti-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+  color: #374151;
+}
+:root[data-theme="dark"] .ti-label {
+  color: var(--color-text);
+}
+.ti-unit-text {
+  font-weight: 400;
+  color: #9ca3af;
+  font-size: 0.78rem;
+}
+
+/* 输入框 + 后缀单位 */
+.ti-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.ti-input {
+  width: 100%;
+  padding: 0.65rem 4rem 0.65rem 0.85rem;
+  border: 1.5px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  background: #fff;
+  color: #111827;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+  -moz-appearance: textfield;
+}
+.ti-input::-webkit-outer-spin-button,
+.ti-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+:root[data-theme="dark"] .ti-input {
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+.ti-input:focus {
+  outline: none;
+  border-color: #10b981;
+  box-shadow: 0 0 0 4px rgba(16,185,129,0.1);
+}
+.ti-input::placeholder {
+  color: #9ca3af;
+  opacity: 1;
+}
+.ti-suffix {
+  position: absolute;
+  right: 0.85rem;
+  font-size: 0.82rem;
+  color: #9ca3af;
+  pointer-events: none;
+  font-weight: 500;
+}
+select.ti-input {
+  padding-right: 2.5rem;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M4 6l3 3 3-3' fill='none' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+}
+
+/* ---- 主按钮 ---- */
+.tt-btn {
+  width: 100%;
+  padding: 0.75rem;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #059669, #10b981);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  margin-top: 0.25rem;
+  letter-spacing: 0.02em;
+  position: relative;
+  overflow: hidden;
+}
+.tt-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.1) 100%);
+  pointer-events: none;
+}
+.tt-btn:hover {
+  background: linear-gradient(135deg, #047857, #059669);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(16,185,129,0.3);
+}
+.tt-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(16,185,129,0.2);
+}
+
+/* ========================================================== */
+/*  结果区                                                    */
+/* ========================================================== */
+.tt-result {
+  border-radius: 14px;
+  padding: 1.5rem;
+  animation: slideUp 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---- BMI 结果 ---- */
+.tc-bmi {
+  background: linear-gradient(135deg, #f0fdf4, #ecfdf5);
+  border: 1px solid #bbf7d0;
+}
+:root[data-theme="dark"] .tc-bmi {
+  background: linear-gradient(135deg, #022c22, #064e3b);
+  border-color: #065f46;
+}
+.bmi-hero {
+  text-align: center;
+  padding: 1rem 0 1.25rem;
+}
+.bmi-number {
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #111827;
+  letter-spacing: -0.02em;
+}
+:root[data-theme="dark"] .bmi-number { color: #f9fafb; }
+.bmi-unit {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #6b7280;
+  display: block;
+  margin-top: 0.15rem;
+}
+.bmi-badge-wrap {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.75rem 0;
+}
+.bmi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  background: #fff;
+  border: 1px solid #d1d5db;
+}
+:root[data-theme="dark"] .bmi-badge {
+  background: var(--color-card-bg);
+  border-color: var(--color-border);
+}
+.bmi-health-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.65rem 0;
+  border-top: 1px solid #bbf7d0;
+}
+:root[data-theme="dark"] .bmi-health-row {
+  border-top-color: #065f46;
+}
+.bmi-health-row:last-of-type {
+  border-bottom: none;
+}
+.bmi-health-label {
+  font-size: 0.85rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+.bmi-health-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.bmi-note-box {
+  margin-top: 1rem;
+  padding: 0.65rem 0.85rem;
+  background: #fff;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  color: #374151;
+  line-height: 1.65;
+  border: 1px solid #d1fae5;
+}
+:root[data-theme="dark"] .bmi-note-box {
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  border-color: #065f46;
+}
+
+/* ---- 通用结果行（BMR/症状） ---- */
+.tr-card {
+  background: linear-gradient(135deg, #f0fdf4, #ecfdf5);
+  border: 1px solid #bbf7d0;
+}
+:root[data-theme="dark"] .tr-card {
+  background: linear-gradient(135deg, #022c22, #064e3b);
+  border-color: #065f46;
+}
+.tr-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid #bbf7d0;
+}
+.tr-row:last-of-type {
+  border-bottom: none;
+}
+:root[data-theme="dark"] .tr-row {
+  border-bottom-color: #065f46;
+}
+.tr-label {
+  font-size: 0.85rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+.tr-value {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #111827;
+}
+:root[data-theme="dark"] .tr-value { color: #f9fafb; }
+.tr-sub {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: #9ca3af;
+}
+
+/* 建议块（BMR） */
+.tr-suggest {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: #fff;
+  border-radius: 12px;
+  border: 1px solid #d1fae5;
+}
+:root[data-theme="dark"] .tr-suggest {
+  background: var(--color-bg-secondary);
+  border-color: #065f46;
+}
+.tr-suggest-title {
+  font-weight: 700;
+  font-size: 0.82rem;
+  margin-bottom: 0.6rem;
+  color: #111827;
+  letter-spacing: 0.03em;
+}
+:root[data-theme="dark"] .tr-suggest-title { color: #f9fafb; }
+.ts-row {
+  font-size: 0.85rem;
+  padding: 0.35rem 0;
+  color: #374151;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+:root[data-theme="dark"] .ts-row { color: var(--color-text); }
+.ts-foot {
+  font-size: 0.78rem;
+  color: #9ca3af;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed #d1d5db;
+  line-height: 1.5;
+}
+
+/* 备注/脚注 */
+.tr-note {
+  font-size: 0.82rem;
+  color: #6b7280;
+  line-height: 1.65;
+  margin-top: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  background: #fff;
+  border-radius: 10px;
+  border: 1px solid #d1fae5;
+}
+:root[data-theme="dark"] .tr-note {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  border-color: #065f46;
+}
+.tr-foot {
+  font-size: 0.78rem;
+  color: #9ca3af;
+  margin-top: 0.85rem;
+  padding: 0.55rem 0.85rem;
+  background: linear-gradient(135deg, #fef3c7, #fef9e7);
+  border-radius: 10px;
+  line-height: 1.55;
+}
+:root[data-theme="dark"] .tr-foot {
+  background: linear-gradient(135deg, #451a03, #78350f);
+  color: #fbbf24;
+}
+
+/* ===== 周期预测卡片 ===== */
+.cy-card {
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  padding: 1rem 1.2rem 1rem 1.5rem;
+  margin-bottom: 0.75rem;
+  background: #fff;
+  transition: all 0.2s ease;
+  position: relative;
+}
+:root[data-theme="dark"] .cy-card {
+  background: var(--color-card-bg);
+  border-color: var(--color-border);
+}
+.cy-card::before {
+  content: '';
+  position: absolute;
+  top: 0.75rem; left: 0; bottom: 0.75rem;
+  width: 4px;
+  background: linear-gradient(180deg, #10b981, #34d399);
+  border-radius: 0 4px 4px 0;
+}
+.cy-card:hover {
+  border-color: #10b98140;
+  box-shadow: 0 4px 20px rgba(16,185,129,0.06);
+}
+.cy-card-title {
+  font-weight: 700;
+  font-size: 0.82rem;
+  color: #10b981;
+  margin-bottom: 0.6rem;
+  letter-spacing: 0.05em;
+}
+.cy-row {
+  font-size: 0.85rem;
+  padding: 0.3rem 0;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.cy-period strong { color: #ef4444; }
+.cy-ov strong { color: #10b981; }
+.cy-safe strong { color: #f59e0b; }
+.cy-foot {
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--color-border);
+}
+
+/* ===== 经期症状勾选 ===== */
+.sym-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+  margin-bottom: 0.25rem;
+}
+.sym-item:hover {
+  background: var(--color-bg-secondary);
+  border-color: var(--color-border);
+}
+.sym-cb {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: #10b981;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.sym-label {
+  font-size: 0.88rem;
+  color: var(--color-text);
+  cursor: pointer;
+  font-weight: 500;
+}
+.sym-tip {
+  background: #fff;
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--color-text);
+  line-height: 1.55;
+  border: 1px solid #d1fae5;
+  border-left: 3px solid #10b981;
+  transition: all 0.15s;
+}
+.sym-tip:hover {
+  border-left-color: #059669;
+  background: #f0fdf4;
+}
+:root[data-theme="dark"] .sym-tip {
+  background: var(--color-bg-secondary);
+  border-color: #065f46;
+}
+:root[data-theme="dark"] .sym-tip:hover {
+  background: #022c22;
+}
+
+/* ====== 问卷类工具（边界检测/沟通风格） ====== */
+.bc-q {
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 0.75rem;
+}
+.bc-qnum {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #10b981;
+  margin-bottom: 0.3rem;
+}
+.bc-qtext {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--color-text);
+  margin-bottom: 0.6rem;
+  line-height: 1.5;
+}
+.bc-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+  margin-bottom: 0.2rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+.bc-opt:hover {
+  background: var(--color-bg-secondary);
+}
+.bc-opt input[type="radio"] {
+  margin-top: 0.2rem;
+  accent-color: #10b981;
+  flex-shrink: 0;
+}
+:root[data-theme="dark"] .bc-q {
+  background: var(--color-bg-secondary);
+}
+</style>

@@ -1,5 +1,5 @@
 // 编译 .ink 故事文件为 .json
-import { Compiler } from "./node_modules/inkjs/dist/ink-full.js";
+import { Compiler } from "inkjs/full";
 import fs from "fs";
 import path from "path";
 

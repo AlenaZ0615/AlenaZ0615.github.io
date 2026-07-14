@@ -3,7 +3,7 @@ import sitemap from "@astrojs/sitemap";
 
 // https://astro.build/config
 export default defineConfig({
-  site: "https://herstory.space",
+  site: "https://AlenaZ0615.github.io",
   integrations: [sitemap()],
   markdown: {
     shikiConfig: {

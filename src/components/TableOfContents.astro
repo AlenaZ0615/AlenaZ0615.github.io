@@ -38,9 +38,12 @@ function renderTree(nodes: HeadingNode[]): string {
     const hasKids = node.children.length > 0;
     html += `<li class="toc-item toc-depth-${node.depth} expanded">`;
     html += `<div class="toc-row">`;
+    // 始终预留箭头位置，保持文字对齐
+    html += `<span class="toc-toggle-placeholder${hasKids ? ' has-arrow' : ''}">`;
     if (hasKids) {
       html += `<button class="toc-toggle" aria-label="展开/折叠子目录" title="展开/折叠"></button>`;
     }
+    html += `</span>`;
     html += `<a href="#${node.slug}" class="toc-link" title="${node.text.replace(/"/g, '&quot;')}">${node.text}</a>`;
     html += `</div>`;
     if (hasKids) {
@@ -60,7 +63,7 @@ const tocHTML = renderTree(tree);
   tree.length > 0 && (
     <nav class="toc">
       <details open>
-        <summary class="toc-title">📑 目录</summary>
+        <summary class="toc-title"> 目录</summary>
         <div class="toc-tree" set:html={tocHTML} />
       </details>
     </nav>
@@ -68,34 +71,43 @@ const tocHTML = renderTree(tree);
 }
 
 <script>
-  // 委托点击：点折叠按钮切换展开/收起
-  const tocTree = document.querySelector('.toc-tree');
-  tocTree?.addEventListener('click', (e: Event) => {
-    const toggle = (e.target as HTMLElement).closest('.toc-toggle');
-    if (!toggle) return;
-    e.preventDefault();
-    const item = toggle.closest('.toc-item') as HTMLElement | null;
-    item?.classList.toggle('expanded');
+  // 委托点击：点折叠按钮切换展开/收起（兼容侧边栏与移动抽屉两个实例）
+  document.querySelectorAll('.toc-tree').forEach((tocTree) => {
+    tocTree.addEventListener('click', (e: Event) => {
+      const toggle = (e.target as HTMLElement).closest('.toc-toggle');
+      if (!toggle) return;
+      e.preventDefault();
+      const item = toggle.closest('.toc-item') as HTMLElement | null;
+      item?.classList.toggle('expanded');
+    });
   });
 </script>
 
 <!-- is:global 必须，因为 set:html 生成的元素没有 scoped data 属性 -->
 <style is:global>
   .toc {
-    background-color: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    padding: 1rem 1rem;
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
   }
 
   .toc-title {
-    font-size: 0.9rem;
+    font-size: 0.85rem;
     font-weight: 600;
     cursor: pointer;
     user-select: none;
     list-style: none;
     color: var(--color-text);
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .toc-title::before {
+    content: '📑';
+    font-size: 1rem;
   }
 
   .toc-title::-webkit-details-marker {
@@ -107,7 +119,7 @@ const tocHTML = renderTree(tree);
     list-style: none;
     margin: 0;
     padding: 0;
-    padding-left: 1.1rem;
+    padding-left: 1.2rem;
     overflow: hidden;
     transition: max-height 0.3s ease, opacity 0.25s ease;
   }
@@ -130,18 +142,28 @@ const tocHTML = renderTree(tree);
     opacity: 1;
   }
 
-  /* ---------- 每一行：按钮 + 链接 ---------- */
+  /* ---------- 每一行：占位符 + 链接 ---------- */
   .toc-row {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 0;
   }
 
-  /* ---------- 折叠按钮 ---------- */
-  .toc-toggle {
+  /* 箭头占位符（确保文字对齐）*/
+  .toc-toggle-placeholder {
     flex-shrink: 0;
-    width: 20px;
-    height: 20px;
+    width: 19px; /* 16px 按钮 + 3px margin-right */
+    height: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 0.3rem;
+  }
+
+  /* ---------- 折叠按钮（语雀风格）---------- */
+  .toc-toggle {
+    width: 16px;
+    height: 16px;
     padding: 0;
     border: none;
     background: none;
@@ -150,22 +172,26 @@ const tocHTML = renderTree(tree);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.6rem;
+    font-size: 0.7rem;
     line-height: 1;
-    border-radius: 3px;
-    transition: transform 0.2s, color 0.2s;
+    border-radius: 2px;
+    transition: transform 0.2s, color 0.2s, background-color 0.2s;
   }
 
   .toc-toggle::before {
-    content: '▸';
+    content: '▶';
+    display: inline-block;
+    transform: rotate(0deg);
+    transition: transform 0.2s;
   }
 
   .toc-toggle:hover {
     color: var(--color-primary);
+    background-color: rgba(199, 125, 141, 0.1);
   }
 
   /* 展开时箭头旋转 */
-  .toc-item.expanded > .toc-row .toc-toggle {
+  .toc-item.expanded > .toc-row .toc-toggle::before {
     transform: rotate(90deg);
   }
 
@@ -176,23 +202,25 @@ const tocHTML = renderTree(tree);
     color: var(--color-text-secondary);
     text-decoration: none;
     display: block;
-    padding: 0.25rem 0;
-    padding-left: 0.5rem;
-    border-left: 2px solid transparent;
+    padding: 0.3rem 0.5rem;
+    border-radius: 4px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    transition: color 0.2s ease, border-color 0.2s ease;
+    transition: color 0.2s ease, background-color 0.2s ease;
+    font-size: 0.85rem;
+    line-height: 1.4;
   }
 
   .toc-link:hover {
     color: var(--color-primary);
-    border-left-color: var(--color-primary);
+    background-color: rgba(199, 125, 141, 0.08);
   }
 
   .toc-link.active {
     color: var(--color-primary);
-    border-left-color: var(--color-primary);
+    background-color: rgba(199, 125, 141, 0.12);
+    font-weight: 500;
   }
 
   /* 层级越深，字号越小 */

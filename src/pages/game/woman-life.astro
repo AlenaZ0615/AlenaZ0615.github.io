@@ -1,0 +1,1204 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { SIMPLE_EVENTS, CHOICE_EVENTS } from "../../data/life-sim/events";
+---
+
+<BaseLayout title="水月国 · 人生模拟器" description="在女尊娚卑的水月国体验一段人生。女性掌权、娚人从属，你将如何度过一生？">
+  <div id="game-root"></div>
+</BaseLayout>
+
+<script>
+  import { LifeSimEngine, rand, genName, genStats, genMemberStats } from "../../js/life-sim/engine.js";
+  import { SIMPLE_EVENTS, CHOICE_EVENTS } from "../../data/life-sim/events";
+
+  const engine = new LifeSimEngine({ simpleEvents: SIMPLE_EVENTS, choiceEvents: CHOICE_EVENTS });
+  const $ = (s) => document.querySelector(s);
+  const root = document.getElementById("game-root");
+
+  // ====== MASTER RENDER ======
+  function render() {
+    const state = engine.getState();
+    if (state.phase === "start") renderStart();
+    else if (state.phase === "create") renderCreate();
+    else if (state.phase === "playing") renderGame();
+    else if (state.phase === "ending") renderEnding();
+  }
+
+  // ====== START SCREEN ======
+  function renderStart() {
+    root.innerHTML = `
+      <div class="ls-wrapper">
+        <div class="ls-card ls-start">
+          <div class="ls-start-header">
+            <div class="ls-logo">🌙</div>
+            <h1>水月国 · 人生模拟器</h1>
+            <p class="ls-subtitle">在女尊娚卑的水月国，你将度过怎样的一生？</p>
+          </div>
+          <div class="ls-start-btns">
+            <button class="ls-btn ls-btn-primary" id="ls-new-btn">🎮 开始新游戏</button>
+            <button class="ls-btn ls-btn-outline" id="ls-load-btn">📂 读取存档</button>
+          </div>
+          <div class="ls-start-info">
+            <p>🎯 每一年选择行动消耗体力，触发随机事件<br>📈 八项属性影响你的人生走向（智慧天生，知识靠苦学）<br>💾 可随时存档，继续你的故事</p>
+          </div>
+        </div>
+      </div>
+      ${getStyle()}
+    `;
+    $("#ls-new-btn").onclick = () => { engine.startNewGame(); render(); };
+    $("#ls-load-btn").onclick = () => { if (engine.load()) render(); else alert("没有找到存档"); };
+  }
+
+  // ====== CREATE SCREEN ======
+  let selectedGoal = null;
+  function renderCreate() {
+    const p = engine.getPlayer();
+    const cfg = engine.getStatsConfig();
+    const statsHtml = Object.entries(cfg).map(([k, c]) => `
+      <div class="ls-stat-row">
+        <span class="ls-stat-label">${c.icon} ${c.label}</span>
+        <div class="ls-stat-bar"><div class="ls-stat-fill" style="width:${(p.stats[k]/c.max)*100}%;background:${c.color}"></div></div>
+        <span class="ls-stat-val">${p.stats[k]}</span>
+      </div>
+    `).join("");
+
+    const goals = engine.getGoals().map(g => `
+      <button class="ls-goal-btn ${selectedGoal===g.id?'active':''}" data-gid="${g.id}">
+        <span class="ls-goal-name">${g.name}</span>
+        <span class="ls-goal-desc">${g.desc}</span>
+      </button>
+    `).join("");
+
+    root.innerHTML = `
+      <div class="ls-wrapper">
+        <div class="ls-card ls-create">
+          <h2>🌸 创建角色</h2>
+          <div class="ls-gender-row" style="justify-content:center;font-size:14px;color:#888;margin-bottom:14px">👩 女性 · 水月国之主</div>
+          <div class="ls-name-row">
+            <input type="text" id="ls-name" value="${p.name}" maxlength="4">
+            <button id="ls-random-name">🎲</button>
+          </div>
+          <div class="ls-stats-box">${statsHtml}</div>
+          <button class="ls-btn ls-btn-sm" id="ls-reroll">🎲 重新掷点</button>
+          <div class="ls-goal-hdr">🎯 选择人生目标（影响初始属性与结局）</div>
+          <div class="ls-goal-grid">${goals}</div>
+          <button class="ls-btn ls-btn-primary" id="ls-start-game" style="margin-top:16px">开始人生 →</button>
+        </div>
+      </div>
+      ${getStyle()}
+    `;
+    $("#ls-random-name").onclick = () => { engine.setGender(engine.getPlayer().gender); render(); };
+    $("#ls-name").oninput = (e) => engine.setName(e.target.value);
+    $("#ls-reroll").onclick = () => { engine.rerollStats(); render(); };
+    document.querySelectorAll(".ls-goal-btn").forEach(el =>
+      el.onclick = () => { selectedGoal = el.dataset.gid; render(); }
+    );
+    $("#ls-start-game").onclick = () => {
+      if (selectedGoal) engine.setGoal(selectedGoal);
+      engine.confirmPlayer();
+      render();
+    };
+  }
+
+  // ====== GAME SCREEN ======
+  function renderGame() {
+    renderGameShell();
+    const tab = engine.getState().currentTab;
+    if (tab === "status") renderTabStatus();
+    else if (tab === "actions") renderTabActions();
+    else if (tab === "family") renderTabFamily();
+    else if (tab === "friends") renderTabFriends();
+    else if (tab === "timeline") renderTabTimeline();
+
+    // 检查 modal
+    const modal = engine.getState().modal;
+    if (modal) renderModal(modal);
+
+    // 绑定 tab 切换
+    document.querySelectorAll("[data-tab]").forEach(el =>
+      el.onclick = () => { engine.getState().currentTab = el.dataset.tab; renderGame(); }
+    );
+    // 底部按钮
+    $("#ls-next-year-btn").onclick = () => { engine.advanceYear(); renderGame(); };
+    $("#ls-save-btn").onclick = () => { engine.save(); showToast("✅ 已存档"); };
+    $("#ls-menu-btn").onclick = () => { if (confirm("返回主菜单？未保存的进度会丢失")) { engine.goToMenu(); render(); } };
+  }
+
+  function renderGameShell() {
+    const p = engine.getPlayer();
+    const stage = engine.getLifeStage();
+    const tabs = [
+      { id: "status",   icon: "🏠", label: "状态" },
+      { id: "actions",  icon: "⚙️", label: "行动" },
+      { id: "family",   icon: "👨‍👩‍👧", label: "家族" },
+      { id: "friends",  icon: "👥", label: "朋友" },
+      { id: "timeline", icon: "📜", label: "年表" },
+    ];
+    const cur = engine.getState().currentTab;
+    root.innerHTML = `
+      <div class="ls-wrapper ls-game">
+        <!-- 顶栏 -->
+        <div class="ls-topbar">
+          <span class="ls-top-nation">🌙 水月国</span>
+          <span class="ls-top-name">${p.name}</span>
+          <span class="ls-top-age">${p.age}岁</span>
+          <span class="ls-top-stage">${stage.key}</span>
+          <span class="ls-top-year">母元 ${p.year} 年</span>
+        </div>
+        <!-- 体力 + 迷你属性 -->
+        <div class="ls-mini-bar">
+          <span class="ls-energy">⚡ ${p.energy}/${p.maxEnergy}</span>
+          <span class="ls-mini-stat">❤️${p.stats.health}</span>
+          <span class="ls-mini-stat">💪${p.stats.strength}</span>
+          <span class="ls-mini-stat">🧠${p.stats.intelligence}</span>
+          <span class="ls-mini-stat">📖${p.stats.knowledge}</span>
+          <span class="ls-mini-stat">✨${p.stats.charm}</span>
+          <span class="ls-mini-stat">💰${p.stats.wealth}</span>
+          <span class="ls-mini-stat">⭐${p.stats.reputation}</span>
+          <span class="ls-mini-stat">🏠${p.stats.familyEstate}</span>
+        </div>
+        <!-- Tab 内容 -->
+        <div class="ls-tab-content" id="ls-tab-content"></div>
+        <!-- 底部导航 -->
+        <div class="ls-bottom-nav">
+          ${tabs.map(t => `<button class="ls-nav-btn ${cur===t.id?'active':''}" data-tab="${t.id}">${t.icon}<span>${t.label}</span></button>`).join("")}
+        </div>
+        <!-- 底部操控 -->
+        <div class="ls-bottom-bar">
+          <button class="ls-btn ls-btn-primary ls-btn-sm" id="ls-next-year-btn">📅 下一年</button>
+          <button class="ls-btn ls-btn-sm" id="ls-save-btn">💾 存档</button>
+          <button class="ls-btn ls-btn-sm" id="ls-menu-btn">🏠 菜单</button>
+        </div>
+      </div>
+      ${getStyle()}
+    `;
+  }
+
+  // ---- TABS ----
+  function renderTabStatus() {
+    const p = engine.getPlayer();
+    const cfg = engine.getStatsConfig();
+    const content = document.getElementById("ls-tab-content");
+    const spouseLine = p.spouse ? `💍 妻人：${p.spouse.name}（${p.spouse.age}岁）` : "";
+    const childLine = p.children.length > 0 ? `👧 子女：${p.children.length}人` : "";
+    const goalName = engine.getGoals().find(g => g.id === p.goal)?.name || "未定";
+    const careerLine = p.career
+      ? `💼 职业：${p.career.name}（第${p.career.level}级）`
+      : (p.age >= 18 ? "💼 职业：尚未选择" : "💼 职业：求学中");
+    content.innerHTML = `
+      <div class="ls-tab-pane">
+        <div class="ls-status-card">
+          <div class="ls-avatar">${p.gender === 'female' ? '👩' : '👨'}</div>
+          <div class="ls-status-name">${p.name}</div>
+          <div class="ls-status-meta">${p.age}岁 · ${p.gender === 'female' ? '女' : '娚人'} · ${engine.getLifeStage().key}</div>
+        </div>
+        <div class="ls-life-tags">
+          <span class="ls-life-tag edu">🎓 ${p.education?.label || "未入学"}</span>
+          <span class="ls-life-tag career">${careerLine}</span>
+          <span class="ls-life-tag goal">🎯 ${goalName}</span>
+        </div>
+        <div class="ls-stats-grid">
+          ${Object.entries(cfg).map(([k, c]) => `
+            <div class="ls-stat-item">
+              <div class="ls-stat-hdr"><span>${c.icon} ${c.label}</span><span>${p.stats[k]}</span></div>
+              <div class="ls-stat-bar"><div class="ls-stat-fill" style="width:${(p.stats[k]/c.max)*100}%;background:${c.color}"></div></div>
+            </div>
+          `).join("")}
+        </div>
+        <div class="ls-status-links">
+          ${spouseLine ? `<p>${spouseLine}</p>` : ""}
+          ${childLine ? `<p>${childLine}</p>` : ""}
+          <p>👥 朋友：${p.friends.length}人</p>
+          <p>${(() => {
+            const hasD = p.children && p.children.some(c => c.gender === "female");
+            return hasD ? '👩‍👧 血脉延续·有女承业' : '💔 尚无继承人';
+          })()}</p>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderTabActions() {
+    const p = engine.getPlayer();
+    const actions = engine.getAvailableActions();
+    const content = document.getElementById("ls-tab-content");
+    content.innerHTML = `
+      <div class="ls-tab-pane">
+        <div class="ls-energy-info">⚡ 体力：${p.energy}/${p.maxEnergy}
+          <button class="ls-btn ls-btn-xs" id="ls-buy-energy" ${p.buyEnergyUsed ? 'disabled' : ''}>💰 购买体力（20财富，限1次/年）</button>
+        </div>
+        <div class="ls-action-grid">
+          ${actions.map(a => `
+            <button class="ls-action-btn" data-aid="${a.id}" ${p.energy < a.cost ? 'disabled' : ''}>
+              <span class="ls-action-name">${a.name}</span>
+              <span class="ls-action-desc">${a.desc}</span>
+              <span class="ls-action-cost">⚡${a.cost}</span>
+            </button>
+          `).join("")}
+        </div>
+        ${p.energy === 0 ? '<div class="ls-energy-empty">⚡ 体力已耗尽，点击底部「📅 下一年」进入下一年</div>' : ''}
+      </div>
+    `;
+    document.querySelectorAll("[data-aid]").forEach(el =>
+      el.onclick = () => {
+        const aid = el.dataset.aid;
+        if (aid === "chooseCareer") { showCareerModal(); return; }
+        const result = engine.doAction(aid);
+        if (result?.error) { showToast("❌ " + result.error); return; }
+        renderGame();
+
+        // 若行动已触发事件弹窗，则不再叠加朋友遭遇，避免两个弹窗冲突
+        if (engine.getState().modal) return;
+
+        // 社交类行动有概率触发朋友遭遇
+        const socialActions = ["social", "makefriend", "gift", "travel", "shopping"];
+        if (socialActions.includes(aid) && Math.random() < 0.35) {
+          triggerFriendEncounter();
+        }
+      }
+    );
+    $("#ls-buy-energy").onclick = () => {
+      const r = engine.buyEnergy();
+      if (r?.error) { showToast("❌ " + r.error); return; }
+      renderGame();
+    };
+  }
+
+  // 娚人社会标签（动态）
+  function getNanLabel(m) {
+    if (m.gender !== 'male') return '';
+    if (m.age >= 25 && m.role !== '父' && m.role !== '妻人' && !m.married) return '剩娚';
+    if (m.physique === '超标硬朗') return '悍娚野娚';
+    if (m.compliant && (m.physique === '娇小柔弱' || m.physique === '标准')) return '淑娚';
+    return '普通娚人';
+  }
+  // 男性卡片：仅体态 + 社会标签
+  function nanBadges(m) {
+    if (m.gender !== 'male') return '';
+    const label = getNanLabel(m);
+    return `<div class="ls-fc-badges"><span class="ls-badge phy">${m.physique}</span><span class="ls-badge tag">${label}</span></div>`;
+  }
+  // 女性卡片：职业
+  function femaleBadge(m) {
+    if (m.gender !== 'female' || m.age < 15) return '';
+    return `<div class="ls-fc-badges"><span class="ls-badge career">${m.career || '待业'}</span></div>`;
+  }
+  function renderFamilyCard(m, isOrigin) {
+    const isMaster = m.role === '家主';
+    return `
+      <div class="ls-family-card" data-fname="${m.name}" data-role="${m.role}" data-origin="${isOrigin}">
+        <div class="ls-fc-avatar">${m.gender === 'female' ? '👩' : '👨'}</div>
+        <div class="ls-fc-name">${m.name}</div>
+        <div class="ls-fc-role" style="color:${isMaster ? '#b43a3a' : '#888'};font-weight:${isMaster ? '700' : '400'}">${m.role}</div>
+        ${m.gender === 'male' ? nanBadges(m) : femaleBadge(m)}
+        <div class="ls-fc-age">${m.age}岁</div>
+        <div class="ls-fc-health">❤️${m.health}</div>
+      </div>
+    `;
+  }
+
+  function handleChildBirth() {
+    const p = engine.getPlayer();
+    if (!p.spouse) return;
+    if (p.children.length >= 3) { showToast("❌ 一个家庭最多三个孩子"); return; }
+    if (p.hasGivenBirthThisYear) { showToast("❌ 今年已经生育过了"); return; }
+    if (p.stats.health < 40) { showToast("❌ 健康不足40，无法生育"); return; }
+    if (p.age < 20 || p.age > 40) { showToast("❌ 不在生育年龄（20-40岁）"); return; }
+
+    // 生育惩罚：健康 -20
+    p.stats.health = Math.max(0, p.stats.health - 20);
+    p.hasGivenBirthThisYear = true;
+
+    const gender = Math.random() < 0.5 ? "female" : "male";
+    const role = gender === 'female' ? '女儿' : '娚儿';
+    const child = engine.createFamilyMember({ gender, role, surname: p.name[0], age: 0, health: rand(80, 100) });
+    const name = child.name;
+    p.children.push(child);
+    engine._log(`👶 ${name}出生了，是${gender === 'female' ? '个女儿' : '个娚儿'}。`);
+
+    // 产后康复 — 用标准 choice 事件弹窗（统一走事件系统）
+    const roleText = gender === 'female' ? '女儿' : '儿子';
+    engine.getState().modal = {
+      type: "event",
+      event: {
+        type: "choice",
+        title: "👶 产后康复",
+        text: `你刚刚生下${roleText}${name}，身体十分虚弱。\n健康 -20\n\n接下来你打算怎么调理？`,
+        choices: [
+          { label: "不调理，硬扛（健康保持当前值）", effects: {}, response: "你决定硬扛过去。虽然恢复得慢一些，但终究会好起来的。" },
+          { label: "💰 花200财富请月嫂（恢复15健康）", effects: { wealth: -200, health: 15 }, response: "你请了月嫂。在她的精心照料下，身体恢复了不少。" },
+        ],
+      },
+      stage: engine.getLifeStage().key,
+    };
+    renderGame();
+  }
+
+  function renderTabFamily() {
+    const p = engine.getPlayer();
+    const content = document.getElementById("ls-tab-content");
+    const sur = p.name[0];
+
+    // 自己的家庭（配偶、子女）
+    const ownMembers = [];
+    if (p.spouse) ownMembers.push({ ...p.spouse, role: "妻人" });
+    p.children.forEach(c => ownMembers.push({ ...c, role: c.gender === 'female' ? '女儿' : '娚儿' }));
+
+    // 原生家庭（父、母、兄弟姐妹）
+    const originMembers = p.family.map(m => ({ ...m }));
+
+    const originCollapsed = localStorage.getItem("ls_origin_collapsed") === "true";
+
+    content.innerHTML = `
+      <div class="ls-tab-pane">
+        <!-- 我的家庭 -->
+        <div class="ls-family-section">
+          <div class="ls-family-section-hdr">
+            <span>👨‍👩‍👧‍👦 我的家庭${ownMembers.length > 0 ? `（${ownMembers.length}人）` : ''}</span>
+            ${!p.spouse && p.age >= 18 ? '<button class="ls-btn ls-btn-xs" id="ls-marry-btn">💍 成婚</button>' : ''}
+          </div>
+          ${ownMembers.length > 0
+            ? `<div class="ls-family-grid">${ownMembers.map(m => renderFamilyCard(m, false)).join("")}</div>`
+            : '<p class="ls-empty">尚未成家</p>'}
+          ${p.spouse && p.age >= 18 && p.age <= 40 && p.children.length < 3 && p.stats.health >= 40 && !p.hasGivenBirthThisYear
+            ? '<button class="ls-btn ls-btn-xs" id="ls-child-btn" style="margin-top:8px">👶 生育</button>'
+            : ''}
+        </div>
+        <!-- 原生家庭 -->
+        <div class="ls-family-section">
+          <div class="ls-family-section-hdr ls-origin-toggle" id="ls-origin-toggle">
+            <span>🏠 原生家庭（${originMembers.length}人）</span>
+            <span class="ls-collapse-icon">${originCollapsed ? '▶' : '▼'}</span>
+          </div>
+          <div class="ls-family-grid ${originCollapsed ? 'ls-collapsed' : ''}" id="ls-origin-grid">
+            ${originMembers.map(m => renderFamilyCard(m, true)).join("")}
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 卡片点击互动
+    document.querySelectorAll(".ls-family-card").forEach(el => {
+      el.onclick = () => {
+        const role = el.dataset.role;
+        if (role === "家主") return;
+        const name = el.dataset.fname;
+        let original = p.family.find(m => m.name === name);
+        if (!original && p.spouse?.name === name) original = p.spouse;
+        if (!original) original = p.children.find(c => c.name === name);
+        if (original) showFamilyMemberModal(original);
+      };
+    });
+
+    // 折叠切换
+    const originToggle = document.getElementById("ls-origin-toggle");
+    if (originToggle) {
+      originToggle.onclick = () => {
+        const grid = document.getElementById("ls-origin-grid");
+        if (!grid) return;
+        const isCollapsed = grid.classList.toggle("ls-collapsed");
+        localStorage.setItem("ls_origin_collapsed", isCollapsed);
+        const icon = originToggle.querySelector(".ls-collapse-icon");
+        if (icon) icon.textContent = isCollapsed ? '▶' : '▼';
+      };
+    }
+
+    // 成婚
+    if ($("#ls-marry-btn")) $("#ls-marry-btn").onclick = () => {
+      const spouse = engine.createFamilyMember({ gender: "male", role: "妻人", surname: sur, age: rand(p.age - 3, p.age + 2), health: rand(60, 90) });
+      engine.getPlayer().spouse = spouse;
+      engine._log(`💍 你娶了${spouse.name}（妻人）。`);
+      renderGame();
+    };
+
+    // 生育
+    if ($("#ls-child-btn")) $("#ls-child-btn").onclick = handleChildBirth;
+  }
+
+  function renderTabFriends() {
+    const p = engine.getPlayer();
+    const content = document.getElementById("ls-tab-content");
+    content.innerHTML = `
+      <div class="ls-tab-pane">
+        <div class="ls-friends-hdr">
+          <span>👥 朋友（${p.friends.length}人）</span>
+        </div>
+        <div class="ls-friends-list">
+          ${p.friends.map((f, i) => `
+            <div class="ls-friend-card" data-fidx="${i}">
+              <div class="ls-fc-avatar">${f.gender === 'female' ? '👩' : '👨'}</div>
+              <div class="ls-fc-info">
+                <div class="ls-fc-name">${f.name} · ${f.age}岁 · ${f.occupation || '无业'}</div>
+                <div class="ls-fc-affinity">${'❤️'.repeat(Math.min(4, Math.floor(f.affinity / 25)))}${'🤍'.repeat(Math.max(0, 4 - Math.floor(f.affinity / 25)))} 亲密度 ${f.affinity}</div>
+                <div class="ls-fc-meta">性取向：${SEX_LABELS[f.sexuality] || '异性恋'}  关系：${REL_LABELS[f.relationship] || '好友'}</div>
+              </div>
+            </div>
+          `).join("")}
+          ${p.friends.length === 0 ? '<p class="ls-empty">暂无朋友，去行动页通过社交行动结识吧</p>' : ''}
+        </div>
+      </div>
+    `;
+    // 绑定朋友卡片点击
+    document.querySelectorAll(".ls-friend-card").forEach(el =>
+      el.onclick = () => showFriendModal(parseInt(el.dataset.fidx))
+    );
+  }
+
+  function renderTabTimeline() {
+    const p = engine.getPlayer();
+    const content = document.getElementById("ls-tab-content");
+    const logHtml = p.log.slice(0, 100).map(e => `
+      <div class="ls-tl-item">
+        <span class="ls-tl-year">[${e.age}岁]</span> ${e.text}
+      </div>
+    `).join("");
+    content.innerHTML = `
+      <div class="ls-tab-pane">
+        <div class="ls-tl-hdr">📜 共 ${p.log.length} 条记录 · 天母庇佑</div>
+        <div class="ls-tl-list">${logHtml}</div>
+      </div>
+    `;
+  }
+
+  // ====== FAMILY MEMBER INTERACTION ======
+
+  const FAMILY_DIALOGUES = {
+    "母": ["今天公司（职场）可还顺遂？","你要有大志向，别被家事绊住脚步。","娘看好你，定能出人头地。","身子要紧，别太拼了。"],
+    "父": ["家里的事你别操心，有爹呢。","你忙你的正事要紧，家事交给我。","有空多回来看看，别太累着。","只要你过得好，爹就安心了。"],
+    "兄": ["最近怎么样？有事找我。","走，哥带你喝酒去。","别太拼了，注意身体。","有什么难处跟哥说。"],
+    "姐": ["过来让姐看看。","姐给你做了件新衣裳。","有什么心事跟姐说说。","缺什么跟姐说。"],
+    "弟": ["陪我玩！","我新学了一首诗！","等我长大了也要像你一样！","你看我搭的积木！"],
+    "妹": ["你最好啦！","看我画的小花，送给你！","我也想快点长大。","你今天陪我玩好不好？"],
+    "妻人": ["今天的饭合你（妻主）胃口吗？","你辛苦了。","有你撑着这个家，真好。","我给你炖了汤，趁热喝。"],
+    "女儿": ["娘，我长大以后想当官！","我今天被先生夸了！","娘，抱抱！","我以后要像娘一样厉害！"],
+    "娚儿": ["娘，你看我画的画！","我最喜欢娘了！","我以后要像父一样乖！","我今天被夸懂事了！"],
+    "家主": ["你是这个家的顶梁柱。","水月国因你而不同。","今天的忙碌，为了明天的安宁。"],
+  };
+
+  function showFamilyMemberModal(member) {
+    document.getElementById("ls-modal")?.remove();
+    const overlay = document.createElement("div");
+    overlay.className = "ls-modal-overlay";
+    overlay.id = "ls-modal";
+
+    const dialogues = FAMILY_DIALOGUES[member.role] || ["……"];
+    const dialog = dialogues[Math.floor(Math.random() * dialogues.length)];
+
+    // 根据角色决定互动按钮（教导只针对子女；聊天一律增进好感度）
+    let buttons = [];
+    if (["妻人"].includes(member.role)) {
+      buttons = [
+        { id: "chat", label: "💬 聊天", desc: "聊心事，增进感情（好感度）" },
+        { id: "travel", label: "🚶 出游", effects: { charm: 2, health: 1, wealth: -2 } },
+        { id: "manage", label: "📋 安排家事", effects: { familyEstate: 3 } },
+      ];
+    } else if (["女儿","娚儿"].includes(member.role)) {
+      buttons = [
+        { id: "teach", label: "📖 教导", desc: "督导功课，有概率触发学习成长事件" },
+        { id: "chat", label: "💬 聊天", desc: "聊心事，增进感情（好感度）" },
+        { id: "play", label: "🎮 陪伴", effects: { charm: 2, health: 1 } },
+      ];
+    } else if (["母","父"].includes(member.role)) {
+      buttons = [
+        { id: "chat", label: "💬 问安闲聊", desc: "聊家常，增进感情（好感度）" },
+        { id: "gift", label: "🎁 孝敬", effects: { reputation: 3, familyEstate: 1, wealth: -5 } },
+      ];
+    } else if (["兄","姐","弟","妹"].includes(member.role)) {
+      buttons = [
+        { id: "chat", label: "💬 叙话", desc: "聊心事，增进感情（好感度）" },
+        { id: "play", label: "🎮 玩耍", effects: { charm: 1, health: 1 } },
+      ];
+    }
+
+    const statsLine = `❤️${member.health}` +
+      (member.stats ? ` 💪${member.stats.strength??'?'} 🧠${member.stats.intelligence??'?'} ✨${member.stats.charm??'?'} 📖${member.stats.knowledge??0}` : '') +
+      (member.affinity !== undefined ? ` 💞${member.affinity}` : '');
+
+    overlay.innerHTML = `
+      <div class="ls-modal">
+        <div class="ls-modal-member">
+          <div class="ls-modal-member-avatar">${member.gender === 'female' ? '👩' : '👨'}</div>
+          <div class="ls-modal-member-info">
+            <div class="ls-modal-member-name">${member.name} · ${member.age}岁</div>
+            <div class="ls-modal-member-role-tag">${member.role}</div>
+          </div>
+        </div>
+        <div class="ls-modal-member-stats">${statsLine}</div>
+        ${buttons.length > 0 ? `<div class="ls-modal-interact">${buttons.map(b => `<button class="ls-interact-btn" data-bid="${b.id}">${b.label}</button>`).join("")}</div>` : ''}
+        <div class="ls-modal-dialog">“${dialog}”</div>
+        <button class="ls-btn ls-btn-primary ls-modal-close">关闭</button>
+      </div>
+    `;
+
+    overlay.querySelectorAll("[data-bid]").forEach(el => {
+      el.onclick = () => {
+        const bid = el.dataset.bid;
+        const btn = buttons.find(b => b.id === bid);
+        if (!btn) return;
+
+        // 家族互动消耗 2 点体力
+        const player = engine.getPlayer();
+        if (player.energy < 2) { showToast("❌ 体力不足，无法互动"); return; }
+        player.energy -= 2;
+
+        // 教导子女：有概率触发成长事件（效果作用于子女），否则直接增加子女知识
+        if (bid === "teach") {
+          engine._log("教导" + member.name);
+          const evt = engine.rollChildTeachEvent(member);
+          if (evt) {
+            engine.getState().modal = { type: "memberEvent", event: evt, member };
+          } else {
+            const gain = Math.floor(Math.random() * 3) + 2; // 2~4
+            engine._applyMemberEffects(member, { knowledge: gain });
+            showToast(`📖 ${member.name} 在您的督导下知识增加 +${gain}`);
+          }
+          document.getElementById("ls-modal")?.remove();
+          renderGame();
+          return;
+        }
+
+        // 聊天：增进好感度
+        if (bid === "chat") {
+          const inc = Math.floor(Math.random() * 4) + 3; // 3~6
+          engine._applyMemberEffects(member, { affinity: inc });
+          engine._log("与" + member.name + "聊心事，感情渐深");
+          showToast(`💞 与${member.name}的感情加深了 +${inc}`);
+          document.getElementById("ls-modal")?.remove();
+          renderGame();
+          return;
+        }
+
+        // 其余互动：对玩家与成员同时施加效果
+        engine._applyEffects(btn.effects);
+        engine._applyMemberEffects(member, btn.effects);
+        engine._log("与" + member.name + btn.label);
+        document.getElementById("ls-modal")?.remove();
+
+        // 15% 概率触发家庭事件；额外 40% 概率触发「男の爽」选项事件（M5，按关系分流）
+        let evt = engine.triggerEventAfterAction("family");
+        if (!evt && Math.random() < 0.4) evt = engine.rollNanChatEvent(member);
+        if (evt) {
+          engine.getState().modal = { type: "event", event: evt, stage: engine.getLifeStage().key, member };
+        }
+
+        renderGame();
+      };
+    });
+
+    overlay.querySelector(".ls-modal-close").onclick = () => { overlay.remove(); };
+    document.body.appendChild(overlay);
+  }
+
+  // ====== MODALS ======
+  // 事件文案可能是函数（按对话对象动态生成），统一解析
+  const resolveText = (text, m) => (typeof text === "function" ? text(m) : text);
+
+  function renderModal(modal) {
+    // 移除旧弹窗覆盖层
+    document.getElementById("ls-modal")?.remove();
+
+    const overlay = document.createElement("div");
+    overlay.className = "ls-modal-overlay";
+    overlay.id = "ls-modal";
+
+    if (modal.type === "event") {
+      const evt = modal.event;
+      if (evt.type === "simple") {
+        overlay.innerHTML = `
+          <div class="ls-modal">
+            <div class="ls-modal-title">📖 ${evt.title}</div>
+            <div class="ls-modal-body">${resolveText(evt.text, modal.member)}</div>
+            ${evt.effects ? `<div class="ls-modal-effects">${Object.entries(evt.effects).filter(([_,v])=>v).map(([k,v])=>{
+              const c = engine.getStatsConfig()[k];
+              return c ? `${c.icon} ${v>0?'+':''}${v}` : "";
+            }).filter(Boolean).join("  ")}</div>` : ""}
+            ${evt.flavor ? `<div class="ls-modal-flavor">${evt.flavor}</div>` : ""}
+            <button class="ls-btn ls-btn-primary ls-modal-close">确定</button>
+          </div>
+        `;
+      } else if (evt.type === "choice") {
+        overlay.innerHTML = `
+          <div class="ls-modal">
+            <div class="ls-modal-title">📖 ${evt.title}</div>
+            <div class="ls-modal-body">${resolveText(evt.text, modal.member)}</div>
+            <div class="ls-modal-choices">
+              ${evt.choices.map((c, i) => `
+                <button class="ls-choice-btn" data-ci="${i}">${c.label}</button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+        overlay.querySelectorAll("[data-ci]").forEach(el =>
+          el.onclick = () => { engine.resolveChoice(+el.dataset.ci); renderGame(); }
+        );
+        document.body.appendChild(overlay);
+        return;
+      }
+    } else if (modal.type === "choiceResult") {
+      overlay.innerHTML = `
+        <div class="ls-modal">
+          <div class="ls-modal-title">📖 ${modal.event.title}</div>
+          <div class="ls-modal-body">${modal.choice.response}</div>
+          <div class="ls-modal-effects">${Object.entries(modal.choice.effects).filter(([_,v])=>v).map(([k,v])=>{
+            const c = engine.getStatsConfig()[k];
+            return c ? `${c.icon} ${v>0?'+':''}${v}` : "";
+          }).filter(Boolean).join("  ")}</div>
+          <button class="ls-btn ls-btn-primary ls-modal-close">确定</button>
+        </div>
+      `;
+    } else if (modal.type === "memberEvent") {
+      const evt = modal.event;
+      const m = modal.member;
+      overlay.innerHTML = `
+        <div class="ls-modal">
+          <div class="ls-modal-title">📖 ${evt.title}</div>
+          <div class="ls-modal-body">${resolveText(evt.text, m)}</div>
+          ${evt.effects ? `<div class="ls-modal-effects">${Object.entries(evt.effects).filter(([_,v])=>v).map(([k,v])=>{
+            const c = engine.getStatsConfig()[k];
+            return c ? `${c.icon} ${v>0?'+':''}${v}` : "";
+          }).filter(Boolean).join("  ")}</div>` : ""}
+          <button class="ls-btn ls-btn-primary ls-modal-close">确定</button>
+        </div>
+      `;
+      overlay.querySelector(".ls-modal-close").onclick = () => {
+        if (evt.effects) engine._applyMemberEffects(m, evt.effects);
+        engine._log(`【${m?.name || "家人"}】${evt.title}`);
+        engine.getState().modal = null;
+        overlay.remove();
+        renderGame();
+      };
+      document.body.appendChild(overlay);
+      return;
+    } else if (modal.type === "yearEnd") {
+      overlay.innerHTML = `
+        <div class="ls-modal">
+          <div class="ls-modal-title">📅 第 ${engine.getPlayer().year} 年 · 年度总结</div>
+          <div class="ls-modal-body">你${engine.getPlayer().age}岁了，进入了${modal.stage}。</div>
+          <div class="ls-modal-flavor">时间又走过了一年。</div>
+          <button class="ls-btn ls-btn-primary ls-modal-close">确定</button>
+        </div>
+      `;
+    }
+
+    overlay.querySelector(".ls-modal-close")?.addEventListener("click", () => {
+      engine.closeModal();
+      overlay.remove();
+      renderGame();
+    });
+    document.body.appendChild(overlay);
+  }
+
+  // ====== ENDING ======
+  function renderEnding() {
+    const p = engine.getPlayer();
+    const ev = engine.getEndingEvaluation();
+    const cfg = engine.getStatsConfig();
+
+    root.innerHTML = `
+      <div class="ls-wrapper">
+        <div class="ls-card ls-ending">
+          <h2>🌙 人生终章</h2>
+          <p class="ls-ending-reason">${engine.getState().deathReason}</p>
+          <div class="ls-ending-eval">
+            <div class="ls-ending-title">${ev.title}</div>
+            <div class="ls-ending-desc">${ev.desc}</div>
+          </div>
+          <div class="ls-stats-grid" style="margin-bottom:16px">
+            ${Object.entries(cfg).map(([k, c]) => `
+              <div class="ls-stat-item">
+                <div class="ls-stat-hdr"><span>${c.icon} ${c.label}</span><span>${p.stats[k]}</span></div>
+                <div class="ls-stat-bar"><div class="ls-stat-fill" style="width:${(p.stats[k]/c.max)*100}%;background:${c.color}"></div></div>
+              </div>
+            `).join("")}
+          </div>
+          <p class="ls-ending-age">你在水月国度过了 ${p.age} 年</p>
+          <div class="ls-ending-btns">
+            <button class="ls-btn ls-btn-primary" id="ls-restart">🔄 重新开始</button>
+            <button class="ls-btn ls-btn-outline" id="ls-back-menu">🏠 主菜单</button>
+          </div>
+        </div>
+      </div>
+      ${getStyle()}
+    `;
+    $("#ls-restart").onclick = () => { engine.startNewGame(); render(); };
+    $("#ls-back-menu").onclick = () => { engine.goToMenu(); render(); };
+  }
+
+  // ====== FRIEND INTERACTION ======
+
+  const SEX_LABELS = { heterosexual: "异性恋", homosexual: "同性恋", bisexual: "双性恋" };
+  const REL_LABELS = { friend: "好友", close_friend: "密友", lover: "亲密关系" };
+
+  const OCCUPATIONS = ["教师", "医师", "商人", "工匠", "学者", "官员", "画师", "乐师", "农夫", "裁缝"];
+
+  const HEARTFELT_EVENTS = [
+    { topic: "关于婚姻", options: [
+      { text: "“你说得对，但我选择不认同”", effects: { affinity: 5, intelligence: 2 } },
+      { text: "“我一直也是这么想的”", effects: { affinity: 10 } },
+      { text: "“婚姻可以不是那样的”", effects: { affinity: 3, intelligence: 3 } },
+    ]},
+    { topic: "关于工作", options: [
+      { text: "“能力不够，靠关系上来的吧”", effects: { affinity: 5 } },
+      { text: "“我不想谈这个”", effects: {} },
+      { text: "“我已经在找下家了”", effects: { affinity: 5 } },
+    ]},
+    { topic: "关于“好女人”", options: [
+      { text: "“她们没得选，我们有”", effects: { affinity: 8 } },
+      { text: "“她们以为那样才是对的”", effects: { affinity: 5 } },
+      { text: "“她们早就活完了”", effects: { affinity: 3, reputation: -3 } },
+    ]},
+    { topic: "关于下一代", options: [
+      { text: "“做什么都可以，只要她想”", effects: { affinity: 5 } },
+      { text: "“让她继承家业”", effects: { affinity: 3 } },
+      { text: "“我希望她比我走得更远”", effects: { affinity: 10 } },
+    ]},
+    { topic: "关于“娚人”", options: [
+      { text: "“他们可怜，但也是既得利益者”", effects: { affinity: 5, intelligence: 3 } },
+      { text: "“我从来没这么想过”", effects: { affinity: 3 } },
+      { text: "“他们可以选择不模仿”", effects: { affinity: 8 } },
+    ]},
+  ];
+
+  function showFriendModal(idx) {
+    const p = engine.getPlayer();
+    const f = p.friends[idx];
+    if (!f) return;
+    document.getElementById("ls-modal")?.remove();
+
+    const hearts = '❤️'.repeat(Math.min(4, Math.floor(f.affinity / 25))) + '🤍'.repeat(Math.max(0, 4 - Math.floor(f.affinity / 25)));
+    const canExpress = f.affinity >= 50 && f.sexuality !== 'homosexual';
+
+    const overlay = document.createElement("div");
+    overlay.className = "ls-modal-overlay";
+    overlay.id = "ls-modal";
+    overlay.innerHTML = `
+      <div class="ls-modal">
+        <div class="ls-modal-member">
+          <div class="ls-modal-member-avatar">${f.gender === 'female' ? '👩' : '👨'}</div>
+          <div class="ls-modal-member-info">
+            <div class="ls-modal-member-name">${f.name} · ${f.age}岁 · ${f.occupation || '无业'}</div>
+            <div class="ls-modal-member-role-tag">${SEX_LABELS[f.sexuality] || '异性恋'} · ${REL_LABELS[f.relationship] || '好友'}</div>
+          </div>
+        </div>
+        <div class="ls-modal-member-stats">亲密度：${f.affinity} ${hearts}</div>
+        <div class="ls-modal-interact">
+          <button class="ls-interact-btn" data-fact="chat">💬 聊天</button>
+          <button class="ls-interact-btn" data-fact="gift">🎁 送礼</button>
+          <button class="ls-interact-btn" data-fact="heart">🫀 交心谈话</button>
+          <button class="ls-interact-btn" data-fact="express" ${canExpress ? '' : 'disabled'}>💕 表达好感</button>
+        </div>
+        <button class="ls-btn ls-btn-primary ls-modal-close">关闭</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    // 绑定交互按钮
+    overlay.querySelectorAll(".ls-interact-btn").forEach(btn => {
+      btn.onclick = () => handleFriendAction(idx, btn.dataset.fact, overlay);
+    });
+    overlay.querySelector(".ls-modal-close").onclick = () => overlay.remove();
+  }
+
+  function handleFriendAction(idx, action, overlay) {
+    const p = engine.getPlayer();
+    const f = p.friends[idx];
+    if (!f) return;
+
+    if (action === 'chat') {
+      if (p.energy < 1) { showToast("❌ 体力不足"); return; }
+      p.energy -= 1;
+      f.affinity = Math.min(100, f.affinity + 3);
+      engine._log(`💬 你和${f.name}聊了聊天，亲密度 +3。`);
+      showToast(`💬 亲密度 +3`);
+      // 朋友聊天 40% 概率触发「男の爽」事件（M5，关系=friend）
+      if (Math.random() < 0.4) {
+        const fevt = engine.rollNanChatEvent({ role: "friend", name: f.name });
+        if (fevt) {
+          engine.getState().modal = { type: "event", event: fevt, stage: engine.getLifeStage().key, member: { role: "friend", name: f.name } };
+          overlay.remove();
+          renderGame();
+          return;
+        }
+      }
+    } else if (action === 'gift') {
+      if (p.stats.wealth < 5) { showToast("❌ 财富不足"); return; }
+      p.stats.wealth -= 5;
+      f.affinity = Math.min(100, f.affinity + 10);
+      engine._log(`🎁 你送了${f.name}一份礼物，亲密度 +10。`);
+      showToast(`🎁 亲密度 +10`);
+    } else if (action === 'heart') {
+      if (p.energy < 2) { showToast("❌ 体力不足"); return; }
+      p.energy -= 2;
+      f.affinity = Math.min(100, f.affinity + 5);
+      engine._log(`🫀 你和${f.name}进行了交心谈话，亲密度 +5。`);
+      showToast(`🫀 亲密度 +5`);
+      // 亲密度 ≥ 60 时 15% 概率触发真心话事件
+      if (f.affinity >= 60 && Math.random() < 0.15) {
+        showHeartfeltEvent(idx, overlay);
+        return;
+      }
+    } else if (action === 'express') {
+      if (f.affinity < 50) { showToast("❌ 亲密度不足50"); return; }
+      if (f.sexuality === 'homosexual') { showToast("❌ 对方性取向不匹配"); return; }
+      if (p.energy < 1) { showToast("❌ 体力不足"); return; }
+      p.energy -= 1;
+      f.relationship = 'lover';
+      f.affinity = Math.min(100, f.affinity + 15);
+      engine._log(`💕 你向${f.name}表达了好感，你们发展为亲密关系！`);
+      showToast(`💕 与${f.name}发展为亲密关系！`);
+    }
+
+    overlay.remove();
+    renderGame();
+  }
+
+  function showHeartfeltEvent(idx, prevOverlay) {
+    prevOverlay?.remove();
+    const p = engine.getPlayer();
+    const f = p.friends[idx];
+    if (!f) return;
+
+    const evt = HEARTFELT_EVENTS[Math.floor(Math.random() * HEARTFELT_EVENTS.length)];
+
+    const overlay = document.createElement("div");
+    overlay.className = "ls-modal-overlay";
+    overlay.id = "ls-modal";
+    overlay.innerHTML = `
+      <div class="ls-modal">
+        <div class="ls-modal-title">🫀 真心话时刻</div>
+        <div class="ls-modal-dialog">${f.name}突然认真地看着你，聊起了${evt.topic}……</div>
+        <div class="ls-modal-interact" style="flex-direction:column;gap:6px">
+          ${evt.options.map((opt, i) => `<button class="ls-interact-btn" data-hopt="${i}">${opt.text}</button>`).join("")}
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    overlay.querySelectorAll("[data-hopt]").forEach(btn => {
+      btn.onclick = () => {
+        const opt = evt.options[parseInt(btn.dataset.hopt)];
+        if (opt.effects.affinity) f.affinity = Math.min(100, f.affinity + opt.effects.affinity);
+        if (opt.effects.intelligence) p.stats.intelligence = Math.min(100, p.stats.intelligence + opt.effects.intelligence);
+        if (opt.effects.reputation) p.stats.reputation = Math.max(0, p.stats.reputation + opt.effects.reputation);
+        engine._log(`🫀 真心话——${evt.topic}：${opt.text}`);
+        overlay.remove();
+        renderGame();
+      };
+    });
+  }
+
+  // ====== CAREER CHOICE ======
+  function showCareerModal() {
+    const p = engine.getPlayer();
+    const available = engine.getAvailableCareers();
+    if (!available.length) {
+      showToast("❌ 学历不足，暂无可选职业");
+      return;
+    }
+    document.getElementById("ls-modal")?.remove();
+    const overlay = document.createElement("div");
+    overlay.className = "ls-modal-overlay";
+    overlay.id = "ls-modal";
+    overlay.innerHTML = `
+      <div class="ls-modal">
+        <div class="ls-modal-title">💼 选择人生职业</div>
+        <div class="ls-modal-body">你已成年，当前学历：${p.education?.label || "未入学"}。请选定一条职业道路——不同职业收益与晋升属性各不相同。</div>
+        <div class="ls-career-list">
+          ${available.map(c => `
+            <button class="ls-career-btn" data-cid="${c.id}">
+              <span class="ls-career-name">${c.name}</span>
+              <span class="ls-career-desc">${c.desc}</span>
+              <span class="ls-career-meta">基础收益 💰${c.baseWealth} · 晋升看 ${engine.getStatsConfig()[c.promoStat]?.label || c.promoStat}</span>
+            </button>
+          `).join("")}
+        </div>
+        <button class="ls-btn ls-btn-primary ls-modal-close">再想想</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    overlay.querySelectorAll(".ls-career-btn").forEach(btn =>
+      btn.onclick = () => {
+        const r = engine.chooseCareer(btn.dataset.cid);
+        if (r?.error) { showToast("❌ " + r.error); return; }
+        overlay.remove();
+        renderGame();
+      }
+    );
+    overlay.querySelector(".ls-modal-close").onclick = () => overlay.remove();
+  }
+
+  // ====== TOAST ======
+  function showToast(msg) {
+    let t = document.querySelector(".ls-toast");
+    if (!t) { t = document.createElement("div"); t.className = "ls-toast"; document.body.appendChild(t); }
+    t.textContent = msg;
+    t.style.opacity = "1";
+    setTimeout(() => { t.style.opacity = "0"; }, 2000);
+  }
+
+  // ====== STYLES ======
+  function getStyle() { return `<style>${CSS}</style>`; }
+
+  const CSS = `
+/* 让中间板块（main）铺满 Header 与 Footer 之间的全部高度，Header/Footer 不动 */
+main:has(#game-root){max-width:none;padding:0;display:flex;flex-direction:column}
+#game-root{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;width:100%;background:var(--color-bg)}
+.ls-wrapper{width:100%;box-sizing:border-box;margin:0 auto;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#333;flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.ls-wrapper:not(.ls-game){max-width:min(680px,100%);overflow-y:auto}
+.ls-wrapper:not(.ls-game) .ls-card{margin:auto}
+.ls-card{background:#fff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.08);padding:28px;margin:20px 10px;animation:fadeIn .35s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* start */
+.ls-start-header{text-align:center;margin-bottom:24px}
+.ls-logo{font-size:48px;margin-bottom:8px}
+.ls-start-header h1{font-size:24px;font-weight:800;color:#b43a3a;margin:0 0 8px}
+.ls-subtitle{font-size:14px;color:#888;margin:0}
+.ls-start-btns{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+.ls-start-info{background:#f9f9f9;border-radius:10px;padding:14px 16px;font-size:13px;color:#666;line-height:1.8}
+.ls-btn{font-family:inherit;cursor:pointer;border:none;border-radius:10px;font-weight:600;transition:all .2s}
+.ls-btn-primary{background:#b43a3a;color:#fff;padding:12px 24px;font-size:15px}
+.ls-btn-primary:hover{opacity:.9}
+.ls-btn-primary:disabled{opacity:.4;cursor:not-allowed}
+.ls-btn-outline{background:transparent;color:#b43a3a;border:2px solid #b43a3a;padding:10px 24px;font-size:14px;border-radius:20px}
+.ls-btn-outline:hover{background:#b43a3a10}
+.ls-btn-sm{padding:8px 16px;font-size:13px}
+.ls-btn-xs{padding:4px 10px;font-size:11px;border-radius:6px}
+
+/* create */
+.ls-create h2{text-align:center;margin:0 0 16px;color:#b43a3a}
+.ls-name-row{display:flex;gap:8px;margin-bottom:16px}
+.ls-name-row input{flex:1;padding:10px 14px;border:2px solid #e0e0e0;border-radius:8px;font-size:15px;outline:none}
+.ls-name-row input:focus{border-color:#b43a3a}
+.ls-name-row button{padding:8px 14px;border:2px solid #e0e0e0;border-radius:8px;background:#fff;cursor:pointer;font-size:16px}
+.ls-stats-box{background:#fafafa;border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.ls-stat-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px}
+.ls-stat-row .ls-stat-label{width:80px;flex-shrink:0}
+.ls-stat-row .ls-stat-bar{flex:1;height:6px;background:#eee;border-radius:3px;overflow:hidden}
+.ls-stat-row .ls-stat-fill{height:100%;border-radius:3px;transition:width .3s}
+.ls-stat-row .ls-stat-val{width:28px;text-align:right;font-weight:600;font-size:13px}
+
+/* top bar */
+.ls-topbar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:linear-gradient(135deg,#b43a3a,#d46060);color:#fff;font-size:13px;font-weight:600;border-radius:12px 12px 0 0;margin:10px 10px 0;flex-wrap:wrap}
+.ls-top-name{font-size:15px}
+.ls-top-nation{font-size:12px;font-weight:800;color:#ffe9a8;background:rgba(255,255,255,.18);padding:1px 8px;border-radius:8px;font-family:inherit}
+.ls-top-stage,.ls-top-year{font-size:11px;opacity:.85;margin-left:auto}
+.ls-mini-bar{display:flex;flex-wrap:wrap;gap:4px 10px;padding:8px 14px;background:#fff;border-left:1px solid #eee;border-right:1px solid #eee;font-size:12px;margin:0 10px}
+.ls-energy{font-weight:700;color:#b43a3a}
+.ls-mini-stat{color:#555}
+
+/* tab content */
+.ls-tab-content{min-height:0;overflow-y:auto;background:#fff;border-left:1px solid #eee;border-right:1px solid #eee;margin:0 10px;padding:14px}
+.ls-tab-pane{animation:fadeIn .25s ease}
+.ls-empty{text-align:center;color:#aaa;font-size:14px;padding:30px 0}
+
+/* bottom nav */
+.ls-bottom-nav{display:flex;margin:0 10px;border-left:1px solid #eee;border-right:1px solid #eee;background:#fff}
+.ls-nav-btn{flex:1;padding:10px 4px;border:none;background:transparent;cursor:pointer;font-size:11px;text-align:center;color:#888;transition:all .2s;border-top:2px solid transparent}
+.ls-nav-btn.active{color:#b43a3a;border-top-color:#b43a3a;font-weight:600}
+.ls-nav-btn span{display:block;margin-top:2px}
+.ls-bottom-bar{display:flex;gap:8px;padding:10px 14px;background:#fff;border:1px solid #eee;border-radius:0 0 12px 12px;margin:0 10px 10px}
+
+/* ===== 全屏游戏布局：顶栏/底栏固定，中间内容滚动 ===== */
+.ls-game{max-width:1200px;margin:0 auto;overflow:hidden}
+.ls-game .ls-topbar,.ls-game .ls-mini-bar,.ls-game .ls-bottom-nav,.ls-game .ls-bottom-bar{flex-shrink:0;margin:0}
+.ls-game .ls-topbar{border-radius:0}
+.ls-game .ls-mini-bar,.ls-game .ls-bottom-nav{border-left:none;border-right:none}
+.ls-game .ls-tab-content{border-left:none;border-right:none;margin:0;flex:1 1 auto;min-height:0}
+.ls-game .ls-bottom-bar{border-left:none;border-right:none;border-radius:0;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+
+/* status tab */
+.ls-status-card{text-align:center;padding:16px;background:linear-gradient(135deg,#b43a3a08,#fff);border-radius:12px;margin-bottom:14px}
+.ls-avatar{font-size:40px;margin-bottom:4px}
+.ls-status-name{font-size:18px;font-weight:700}
+.ls-status-meta{font-size:13px;color:#888;margin-top:2px}
+.ls-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.ls-stat-item{padding:8px 10px;background:#fafafa;border-radius:8px}
+.ls-stat-hdr{display:flex;justify-content:space-between;font-size:12px;color:#555;margin-bottom:4px}
+.ls-stat-hdr span:last-child{font-weight:700;color:#333}
+.ls-stat-bar{height:6px;background:#eee;border-radius:3px;overflow:hidden}
+.ls-stat-fill{height:100%;border-radius:3px;transition:width .3s}
+.ls-status-links{font-size:13px;color:#666;line-height:1.8}
+
+/* actions tab */
+.ls-energy-info{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:14px;font-weight:600;flex-wrap:wrap;gap:6px}
+.ls-action-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ls-action-btn{display:flex;flex-direction:column;padding:12px;border:1.5px solid #e8e8e8;border-radius:10px;background:#fff;cursor:pointer;transition:all .2s;text-align:left;font-family:inherit;position:relative}
+.ls-action-btn:hover{border-color:#b43a3a;background:#b43a3a05}
+.ls-action-btn:disabled{opacity:.4;cursor:not-allowed}
+.ls-action-name{font-size:14px;font-weight:600;color:#333}
+.ls-action-desc{font-size:11px;color:#999;margin-top:2px;line-height:1.3}
+.ls-action-cost{position:absolute;top:6px;right:8px;font-size:11px;color:#b43a3a;font-weight:600}
+.ls-energy-empty{text-align:center;padding:20px 0;font-size:13px;color:#999;grid-column:1/-1}
+
+/* family tab */
+.ls-family-section{margin-bottom:14px}
+.ls-family-section-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:600;font-size:14px}
+.ls-origin-toggle{cursor:pointer;user-select:none;padding:6px 0;border-radius:6px;transition:background .2s}
+.ls-origin-toggle:hover{background:#f5f5f5}
+.ls-collapse-icon{font-size:10px;color:#999;transition:transform .2s}
+.ls-family-grid.ls-collapsed{display:none}
+.ls-family-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
+.ls-family-card{text-align:center;padding:12px 8px;background:#fafafa;border-radius:10px;border:1px solid #eee;cursor:pointer;transition:all .2s}
+.ls-family-card:hover{border-color:#b43a3a}
+.ls-fc-avatar{font-size:28px;margin-bottom:4px}
+.ls-fc-name{font-size:13px;font-weight:600}
+.ls-fc-role{font-size:11px;color:#b43a3a;margin:2px 0;font-family:inherit}
+.ls-fc-age,.ls-fc-health{font-size:11px;color:#888;font-family:inherit}
+.ls-fc-badges{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:3px 0 1px}
+.ls-badge{font-size:11px;padding:1px 6px;border-radius:6px;line-height:1.5;white-space:nowrap;font-family:inherit}
+.ls-badge.phy{background:#06b6d410;color:#0891b2;border:1px solid #06b6d450}
+.ls-badge.tag{background:#f59e0b10;color:#b45309;border:1px solid #f59e0b50}
+.ls-badge.career{background:#8b5cf610;color:#7c3aed;border:1px solid #8b5cf650}
+
+/* friends tab */
+.ls-friends-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-weight:600;font-size:14px}
+.ls-friends-list{display:flex;flex-direction:column;gap:8px}
+.ls-friend-card{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fafafa;border-radius:8px;border:1px solid #eee;cursor:pointer;transition:all .2s}
+.ls-friend-card:hover{border-color:#b43a3a;background:#b43a3a08}
+.ls-fc-affinity{font-size:12px;color:#e74c3c}
+.ls-fc-meta{font-size:11px;color:#999;margin-top:2px}
+
+/* timeline tab */
+.ls-tl-hdr{font-weight:600;font-size:14px;margin-bottom:10px}
+.ls-tl-list{max-height:350px;overflow-y:auto}
+.ls-tl-item{font-size:13px;line-height:1.7;padding:4px 0;border-bottom:1px solid #f0f0f0}
+.ls-tl-year{color:#b43a3a;font-weight:500;margin-right:4px}
+
+/* modal overlay */
+.ls-modal-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);animation:fadeIn .2s}
+.ls-modal{background:#fff;border-radius:16px;padding:24px;width:min(420px,calc(100vw - 40px));max-height:70vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);animation:modalIn .25s ease}
+@keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.ls-modal-title{font-size:16px;font-weight:700;color:#b43a3a;margin-bottom:12px}
+.ls-modal-body{font-size:14px;line-height:1.8;color:#444;margin-bottom:14px;white-space:pre-wrap}
+.ls-modal-effects{font-size:13px;color:#666;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:#f5f5f5;border-radius:6px}
+.ls-modal-flavor{font-size:13px;color:#999;font-style:italic;margin-bottom:12px}
+.ls-modal-choices{display:flex;flex-direction:column;gap:8px}
+.ls-choice-btn{padding:12px 16px;border:2px solid #e0e0e0;border-radius:10px;background:#fff;cursor:pointer;font-size:14px;text-align:left;transition:all .2s;font-family:inherit}
+.ls-choice-btn:hover{border-color:#b43a3a;background:#b43a3a08}
+
+/* family member modal */
+.ls-modal-member{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.ls-modal-member-avatar{font-size:36px}
+.ls-modal-member-name{font-size:16px;font-weight:700;color:#333}
+.ls-modal-member-role-tag{font-size:12px;color:#b43a3a;background:#b43a3a10;padding:2px 8px;border-radius:4px;display:inline-block;margin-top:2px}
+.ls-modal-member-stats{font-size:13px;color:#666;margin-bottom:12px;padding:8px 10px;background:#f5f5f5;border-radius:6px}
+.ls-modal-interact{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.ls-interact-btn{padding:8px 14px;border:1.5px solid #e0e0e0;border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-family:inherit;transition:all .2s}
+.ls-interact-btn:hover{border-color:#b43a3a;background:#b43a3a05}
+.ls-interact-btn[disabled]{opacity:.4;cursor:not-allowed;pointer-events:none}
+.ls-modal-dialog{font-size:14px;color:#888;font-style:italic;text-align:center;padding:12px;background:#fafafa;border-radius:8px;margin-bottom:14px}
+
+/* ending */
+.ls-ending{text-align:center}
+.ls-ending h2{color:#b43a3a;margin:0 0 8px}
+.ls-ending-reason{color:#888;font-size:14px;margin-bottom:16px}
+.ls-ending-eval{padding:20px;background:linear-gradient(135deg,#b43a3a10,#fff);border-radius:12px;margin-bottom:16px}
+.ls-ending-title{font-size:22px;font-weight:700;color:#b43a3a;margin-bottom:6px}
+.ls-ending-desc{font-size:14px;color:#555}
+.ls-ending-age{font-size:13px;color:#888;margin-bottom:16px}
+.ls-ending-btns{display:flex;flex-direction:column;gap:10px}
+
+/* toast */
+.ls-toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);padding:10px 22px;background:#333;color:#fff;border-radius:20px;font-size:13px;z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none}
+
+/* create: goal selection */
+.ls-goal-hdr{font-size:13px;font-weight:600;color:#888;margin:14px 0 8px;text-align:center}
+.ls-goal-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.ls-goal-btn{display:flex;flex-direction:column;align-items:center;padding:10px 6px;border:1.5px solid #e8e8e8;border-radius:10px;background:#fff;cursor:pointer;transition:all .2s;font-family:inherit}
+.ls-goal-btn:hover{border-color:#b43a3a}
+.ls-goal-btn.active{border-color:#b43a3a;background:#b43a3a08}
+.ls-goal-name{font-size:13px;font-weight:700;color:#333}
+.ls-goal-desc{font-size:10px;color:#999;margin-top:2px;text-align:center}
+
+/* status: life tags */
+.ls-life-tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:12px}
+.ls-life-tag{font-size:11px;padding:3px 10px;border-radius:12px;font-weight:600}
+.ls-life-tag.edu{background:#06b6d410;color:#0891b2}
+.ls-life-tag.career{background:#8b5cf610;color:#7c3aed}
+.ls-life-tag.goal{background:#f59e0b10;color:#b45309}
+
+/* career choice */
+.ls-career-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.ls-career-btn{display:flex;flex-direction:column;align-items:flex-start;padding:10px 14px;border:1.5px solid #e0e0e0;border-radius:10px;background:#fff;cursor:pointer;transition:all .2s;font-family:inherit;text-align:left}
+.ls-career-btn:hover{border-color:#b43a3a;background:#b43a3a05}
+.ls-career-name{font-size:14px;font-weight:700;color:#333}
+.ls-career-desc{font-size:11px;color:#888;margin-top:2px}
+.ls-career-meta{font-size:10px;color:#b43a3a;margin-top:3px}
+
+/* responsive */
+@media (max-width: 600px) {
+  .ls-wrapper { max-width: 100%; }
+}
+@media (max-width: 480px) {
+  .ls-card { margin: 12px 6px; padding: 20px; }
+  .ls-topbar { margin: 8px 6px 0; padding: 8px 10px; gap: 4px 6px; font-size: 11px; }
+  .ls-mini-bar, .ls-tab-content, .ls-bottom-nav, .ls-bottom-bar { margin-left: 6px; margin-right: 6px; }
+  .ls-action-grid { grid-template-columns: 1fr; }
+  .ls-stats-grid { grid-template-columns: 1fr; }
+  .ls-family-grid { grid-template-columns: repeat(2, 1fr); }
+  .ls-nav-btn { font-size: 10px; }
+  .ls-bottom-bar { flex-wrap: wrap; }
+}
+@media (max-width: 360px) {
+  .ls-topbar { font-size: 10px; gap: 2px 4px; }
+  .ls-mini-bar { font-size: 11px; gap: 2px 6px; }
+  .ls-nav-btn span { font-size: 9px; }
+  .ls-stat-row .ls-stat-label { width: 64px; }
+}
+`;
+
+  // ====== INIT ======
+  render();
+
+  function triggerFriendEncounter() {
+    document.getElementById("ls-modal")?.remove();
+    const p = engine.getPlayer();
+    if (p.friends.length >= 8) return; // 朋友上限
+
+    const gender = Math.random() < 0.5 ? "female" : "male";
+    const name = genName(gender);
+    const age = rand(Math.max(10, p.age - 5), p.age + 5);
+    const stats = genStats();
+    const charm = stats.charm;
+    const intelligence = stats.intelligence;
+    const health = rand(60, 100);
+    const occupation = OCCUPATIONS[Math.floor(Math.random() * OCCUPATIONS.length)];
+    const sexualityRoll = Math.random();
+    const sexuality = sexualityRoll < 0.9 ? 'heterosexual' : sexualityRoll < 0.95 ? 'homosexual' : 'bisexual';
+
+    const overlay = document.createElement("div");
+    overlay.className = "ls-modal-overlay";
+    overlay.id = "ls-modal";
+    overlay.innerHTML = `
+      <div class="ls-modal">
+        <div class="ls-modal-member">
+          <div class="ls-modal-member-avatar">${gender === 'female' ? '👩' : '👨'}</div>
+          <div class="ls-modal-member-info">
+            <div class="ls-modal-member-name">${name} · ${age}岁</div>
+            <div class="ls-modal-member-role-tag">${gender === 'female' ? '女子' : '娚子'}</div>
+          </div>
+        </div>
+        <div class="ls-modal-member-stats">❤️${health} ${stats.strength} 🧠${intelligence} ✨${charm}</div>
+        <div class="ls-modal-dialog">你们在行动中偶然相遇，对方看起来${charm > 60 ? '很有魅力' : intelligence > 60 ? '很聪慧' : '很友善'}，似乎对你颇有好感。</div>
+        <div style="display:flex;gap:0.5rem;justify-content:center;margin-top:0.5rem">
+          <button class="ls-btn ls-btn-primary" id="ls-friend-yes">🤝 结交</button>
+          <button class="ls-btn ls-btn-outline" id="ls-friend-no">👋 算了</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    $("#ls-friend-yes").onclick = () => {
+      const f = { name, age, gender, health, stats, affinity: rand(20, 40), occupation, sexuality, relationship: 'friend' };
+      engine.getPlayer().friends.push(f);
+      engine._log(`👥 结识了新朋友 ${name}（${age}岁）。`);
+      overlay.remove();
+      renderGame();
+    };
+    $("#ls-friend-no").onclick = () => {
+      overlay.remove();
+    };
+  }
+
+</script>

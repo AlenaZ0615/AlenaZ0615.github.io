@@ -17,7 +17,8 @@ const { node, depth, maxDepth, currentSlug } = Astro.props;
 
 const hasChildren = node.children && node.children.length > 0;
 const hasPosts = node.posts && node.posts.length > 0;
-const isLeaf = !hasChildren || depth >= maxDepth - 1;
+// 只要有子节点或有文章，就显示为可折叠分支
+const isLeaf = !hasChildren && !hasPosts;
 
 const levelClass = `sl-lv${Math.min(depth, 3)}`;
 ---
@@ -42,11 +43,11 @@ const levelClass = `sl-lv${Math.min(depth, 3)}`;
   ) : (
     <details open class={`sl-branch ${levelClass}`}>
       <summary class="sl-summary">
-        <span class="sl-summary-text">{node.label}</span>
-        {hasPosts && <span class="sl-summary-badge">{node.posts.length}</span>}
         <svg class="sl-chevron" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
           <path d="M4 5.5L7 8.5L10 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
+        <span class="sl-summary-text">{node.label}</span>
+        {hasPosts && <span class="sl-summary-badge">{node.posts.length}</span>}
       </summary>
       <div class="sl-children">
         {hasPosts && (
@@ -83,7 +84,7 @@ const levelClass = `sl-lv${Math.min(depth, 3)}`;
   .sl-summary {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     cursor: pointer;
     user-select: none;
     transition: all 0.15s ease;
@@ -91,6 +92,20 @@ const levelClass = `sl-lv${Math.min(depth, 3)}`;
   }
   .sl-summary:hover {
     background: var(--color-bg-secondary);
+  }
+
+  /* 折叠按钮（左侧对齐）*/
+  .sl-chevron {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    color: var(--color-text-secondary);
+    opacity: 0.6;
+    transition: transform 0.2s ease, opacity 0.15s ease;
+  }
+  .sl-summary:hover .sl-chevron { opacity: 0.9; }
+  .sl-branch:not([open]) > .sl-summary .sl-chevron {
+    transform: rotate(-90deg);
   }
 
   .sl-summary-text {
@@ -102,31 +117,21 @@ const levelClass = `sl-lv${Math.min(depth, 3)}`;
 
   .sl-summary-badge {
     flex-shrink: 0;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--color-text-secondary);
-    background: var(--color-bg-secondary);
-    padding: 0.1em 0.45em;
-    border-radius: 8px;
-  }
-
-  .sl-chevron {
-    flex-shrink: 0;
-    color: var(--color-text-secondary);
-    opacity: 0.45;
-    transition: transform 0.15s ease, opacity 0.15s ease;
-  }
-  .sl-summary:hover .sl-chevron { opacity: 0.8; }
-  .sl-branch:not([open]) > .sl-summary .sl-chevron {
-    transform: rotate(-90deg);
+    background: var(--color-bg);
+    padding: 0.1em 0.55em;
+    border-radius: 10px;
+    margin-left: auto;
   }
 
   .sl-children { padding: 0; }
 
   .sl-lv0 > .sl-summary,
   .sl-lv0 .sl-leaf-title {
-    padding: 0.55rem 0.75rem;
-    font-size: 15px;
+    padding: 0.55rem 0.5rem;
+    font-size: 14px; /* 统一为 14px */
     font-weight: 700;
     color: var(--color-text);
     margin: 4px 6px;
@@ -137,13 +142,13 @@ const levelClass = `sl-lv${Math.min(depth, 3)}`;
   }
   .sl-lv0.sl-leaf .sl-link,
   .sl-lv0 > .sl-children > .sl-list .sl-link {
-    padding: 0.35rem 1rem 0.35rem 1.8rem;
+    padding: 0.35rem 0.5rem 0.35rem 2.5rem; /* Level 0 下的文章链接缩进 */
   }
 
   .sl-lv1 > .sl-summary {
-    padding: 0.4rem 0.75rem 0.4rem 1.75rem;
-    font-size: 14px;
-    font-weight: 500;
+    padding: 0.4rem 0.5rem 0.4rem 2.5rem; /* Level 1 比 Level 0 多缩进 */
+    font-size: 13px;
+    font-weight: 600;
     color: var(--color-text-secondary);
     margin: 2px 6px;
     border-radius: 6px;
@@ -152,29 +157,40 @@ const levelClass = `sl-lv${Math.min(depth, 3)}`;
     background: var(--color-bg-secondary);
   }
   .sl-lv1 .sl-leaf-title {
-    padding: 0.25rem 0.75rem 0.1rem 1.75rem;
+    padding: 0.25rem 0.5rem 0.1rem 2.5rem; /* 与 sl-lv1 summary 一致 */
     font-size: 13px;
     font-weight: 500;
     color: var(--color-text-secondary);
-    opacity: 0.7;
+    opacity: 0.85;
   }
   .sl-lv1 > .sl-children { padding: 0 0 0.25rem; }
   .sl-lv1 > .sl-children > .sl-list .sl-link,
   .sl-lv1.sl-leaf .sl-link {
-    padding: 0.3rem 1rem 0.3rem 2.2rem;
+    padding: 0.3rem 0.5rem 0.3rem 3.5rem; /* Level 2 文章再缩进 */
   }
 
-
-  .sl-lv2 .sl-leaf-title {
-    padding: 0.2rem 0.75rem 0.05rem 2.75rem;
-    font-size: 12.5px;
-    font-weight: 400;
-    color: var(--color-text-secondary);
-    opacity: 0.6;
-  }
-  .sl-lv2.sl-leaf .sl-link {
-    padding: 0.3rem 1rem 0.3rem 3.2rem;
+  .sl-lv2 > .sl-summary {
+    padding: 0.4rem 0.5rem 0.4rem 3.5rem; /* Level 2 比 Level 1 多缩进 */
     font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    margin: 2px 6px;
+    border-radius: 6px;
+  }
+  .sl-lv2 > .sl-summary:hover {
+    background: var(--color-bg-secondary);
+  }
+  .sl-lv2 .sl-leaf-title {
+    padding: 0.25rem 0.5rem 0.1rem 3.5rem; /* 与 sl-lv2 summary 一致 */
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    opacity: 0.85;
+  }
+  .sl-lv2 > .sl-children { padding: 0 0 0.25rem; }
+  .sl-lv2 > .sl-children > .sl-list .sl-link,
+  .sl-lv2.sl-leaf .sl-link {
+    padding: 0.3rem 0.5rem 0.3rem 4.5rem; /* Level 3 文章再缩进 */
   }
 
   /* 链接基础样式（SidebarNode 渲染这些链接） */

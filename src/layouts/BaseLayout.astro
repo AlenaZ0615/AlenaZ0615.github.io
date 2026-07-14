@@ -13,12 +13,12 @@ export interface Props {
 const {
   title,
   description = "HerStory · 她的故事 — 关注女性历史、权利、艺术与生理健康的科普平台",
-  ogImage = "/og-default.svg",
+  ogImage = "/og-default.png",
   canonicalURL,
   wide = false,
 } = Astro.props;
 
-const siteUrl = Astro.site || "https://myblog.com";
+const siteUrl = (Astro.site ? String(Astro.site) : "https://herstory.space").replace(/\/$/, "");
 const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
 ---
 
@@ -29,6 +29,24 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <title>{title} | HerStory · 她的故事</title>
+
+    {/*
+      在 CSS 应用前注入用户偏好，避免主题/字号闪烁（FOUC）。
+    */}
+    <script is:inline>
+      (function () {
+        try {
+          var t = localStorage.getItem("theme");
+          if (t === "white" || t === "light" || t === "dark" || t === "green") {
+            document.documentElement.setAttribute("data-theme", t);
+          }
+          var fs = localStorage.getItem("readingFontScale");
+          if (fs) {
+            document.documentElement.style.setProperty("--reading-font-scale", fs);
+          }
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- Open Graph -->
     <meta property="og:title" content={`${title} | HerStory · 她的故事`} />
@@ -50,11 +68,60 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
     <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap-index.xml" />
     <link rel="canonical" href={pageUrl} />
     <meta name="generator" content={Astro.generator} />
-    <script src="https://unpkg.com/@lottiefiles/lottie-player@2.0.12/dist/lottie-player.js" is:inline></script>
-    <script src="/js/ideograph-char.js" is:inline></script>
-    <script src="/js/interactive-story.js" is:inline></script>
-    <script src="/js/life-story.js" is:inline></script>
-    <script src="/js/ink-story.js" is:inline></script>
+    {/*
+      按需懒加载：仅当页面真的出现这些自定义元素时才加载对应脚本。
+      替换原先无差别加载的 5 个脚本，首页/列表/about/tags 等不再下载这些 JS。
+    */}
+    <script is:inline>
+      (function () {
+        var MAP = {
+          "ideograph-char": "/js/ideograph-char.js",
+          "interactive-story": "/js/interactive-story.js",
+          "life-story": "/js/life-story.js",
+          "ink-story": "/js/ink-story.js",
+          "lottie-player":
+            "https://unpkg.com/@lottiefiles/lottie-player@2.0.12/dist/lottie-player.js",
+        };
+        var loaded = {};
+        function load(tag) {
+          var src = MAP[tag];
+          if (!src || loaded[tag]) return;
+          loaded[tag] = true;
+          var s = document.createElement("script");
+          s.src = src;
+          s.async = true;
+          document.head.appendChild(s);
+        }
+        function scan() {
+          for (var tag in MAP) {
+            if (document.querySelector(tag)) load(tag);
+          }
+        }
+        scan();
+        document.addEventListener("DOMContentLoaded", scan);
+        window.addEventListener("load", scan);
+        if ("MutationObserver" in window) {
+          var mo = new MutationObserver(function (muts) {
+            for (var i = 0; i < muts.length; i++) {
+              var nodes = muts[i].addedNodes;
+              for (var j = 0; j < nodes.length; j++) {
+                var n = nodes[j];
+                if (n.nodeType !== 1) continue;
+                for (var tag in MAP) {
+                  if (
+                    (n.tagName && n.tagName.toLowerCase() === tag) ||
+                    (n.querySelector && n.querySelector(tag))
+                  ) {
+                    load(tag);
+                  }
+                }
+              }
+            }
+          });
+          mo.observe(document.documentElement, { childList: true, subtree: true });
+        }
+      })();
+    </script>
   </head>
   <body>
     <Header />
@@ -69,6 +136,7 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
   html { overflow-x: hidden; }
 
   :root {
+    /* 纯白（基础款） */
     --color-bg: #fefdfb;
     --color-bg-secondary: #faf7f3;
     --color-text: #2d2320;
@@ -82,25 +150,114 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
     --max-width: 768px;
     --max-width-wide: 1300px;
     --radius: 8px;
+    --reading-font-scale: 1; /* 正文阅读字号缩放，由文章页 A-/A+ 控制 */
     --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
     --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.08), 0 4px 6px rgba(0, 0, 0, 0.04);
+    /* hero 背景与文字（随主题变化） */
+    --hero-gradient: linear-gradient(160deg, #ffffff 0%, #fdf6f0 50%, #f7ece1 100%);
+    --hero-text: #3d2b24;
+    --hero-text-soft: #6b5248;
+    --hero-text-muted: #9a8578;
+    --hero-ghost-border: rgba(61, 43, 36, 0.2);
+    --hero-ghost-hover-bg: rgba(61, 43, 36, 0.06);
+    --hero-ghost-hover-border: rgba(61, 43, 36, 0.4);
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --color-bg: #1a1514;
-      --color-bg-secondary: #241e1c;
-      --color-text: #ede0d9;
-      --color-text-secondary: #b8a69f;
-      --color-primary: #d9a3af;
-      --color-primary-hover: #c77d8d;
-      --color-accent: #d4a373;
-      --color-border: #3a302d;
-      --color-card-bg: #241e1c;
-      --color-code-bg: #0d0d1a;
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
-      --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.4), 0 4px 6px rgba(0, 0, 0, 0.3);
-    }
+  /* 纯白（基础款，显式选中） */
+  :root[data-theme="white"] {
+    --color-bg: #fefdfb;
+    --color-bg-secondary: #faf7f3;
+    --color-text: #2d2320;
+    --color-text-secondary: #7a6e6a;
+    --color-primary: #c77d8d;
+    --color-primary-hover: #b05a6d;
+    --color-accent: #d4a373;
+    --color-border: #e8ddd5;
+    --color-card-bg: #ffffff;
+    --color-code-bg: #1e1e2e;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.08), 0 4px 6px rgba(0, 0, 0, 0.04);
+    /* hero 背景与文字（随主题变化） */
+    --hero-gradient: linear-gradient(160deg, #ffffff 0%, #fdf6f0 50%, #f7ece1 100%);
+    --hero-text: #3d2b24;
+    --hero-text-soft: #6b5248;
+    --hero-text-muted: #9a8578;
+    --hero-ghost-border: rgba(61, 43, 36, 0.2);
+    --hero-ghost-hover-bg: rgba(61, 43, 36, 0.06);
+    --hero-ghost-hover-border: rgba(61, 43, 36, 0.4);
+  }
+
+  /* ====== 手动主题：覆盖系统媒体查询 ====== */
+  /* 浅色护眼（羊皮纸米黄） */
+  :root[data-theme="light"] {
+    --color-bg: #f5ecd6;
+    --color-bg-secondary: #efe4cb;
+    --color-text: #3a2f25;
+    --color-text-secondary: #7c6f5e;
+    --color-primary: #c77d8d;
+    --color-primary-hover: #b05a6d;
+    --color-accent: #bd8a4e;
+    --color-border: #e0d2b8;
+    --color-card-bg: #fbf5e6;
+    --color-code-bg: #1e1e2e;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.08), 0 4px 6px rgba(0, 0, 0, 0.04);
+    /* hero 背景与文字（随主题变化） */
+    --hero-gradient: linear-gradient(160deg, #fdf6f0 0%, #f5e6d8 40%, #f0d5c4 70%, #e8c4b8 100%);
+    --hero-text: #3d2b24;
+    --hero-text-soft: #6b5248;
+    --hero-text-muted: #9a8578;
+    --hero-ghost-border: rgba(61, 43, 36, 0.2);
+    --hero-ghost-hover-bg: rgba(61, 43, 36, 0.06);
+    --hero-ghost-hover-border: rgba(61, 43, 36, 0.4);
+  }
+
+  /* 深色护眼（柔和暖深灰） */
+  :root[data-theme="dark"] {
+    --color-bg: #262120;
+    --color-bg-secondary: #2f2826;
+    --color-text: #c9bbb0;
+    --color-text-secondary: #a2928a;
+    --color-primary: #d9a3af;
+    --color-primary-hover: #c77d8d;
+    --color-accent: #d4a373;
+    --color-border: #3d3633;
+    --color-card-bg: #2f2826;
+    --color-code-bg: #15130f;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+    --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.4), 0 4px 6px rgba(0, 0, 0, 0.3);
+    /* hero 背景与文字（随主题变化） */
+    --hero-gradient: linear-gradient(160deg, #2a2422 0%, #221d1b 45%, #2b211f 75%, #34241f 100%);
+    --hero-text: #e8dad2;
+    --hero-text-soft: #c9b6ad;
+    --hero-text-muted: #a2928a;
+    --hero-ghost-border: rgba(232, 218, 210, 0.22);
+    --hero-ghost-hover-bg: rgba(232, 218, 210, 0.08);
+    --hero-ghost-hover-border: rgba(232, 218, 210, 0.45);
+  }
+
+  /* 绿色护眼（柔和豆沙绿，长文阅读低疲劳） */
+  :root[data-theme="green"] {
+    --color-bg: #d6e8d2;
+    --color-bg-secondary: #cbdfc6;
+    --color-text: #2c3a2b;
+    --color-text-secondary: #5e6e58;
+    --color-primary: #c77d8d;
+    --color-primary-hover: #b05a6d;
+    --color-accent: #7a9a6a;
+    --color-border: #bcd2b4;
+    --color-card-bg: #e4efe0;
+    --color-code-bg: #1e1e2e;
+    --shadow: 0 1px 3px rgba(60, 80, 50, 0.08), 0 1px 2px rgba(60, 80, 50, 0.05);
+    --shadow-lg: 0 10px 15px rgba(60, 80, 50, 0.1), 0 4px 6px rgba(60, 80, 50, 0.05);
+    /* hero 背景与文字（随主题变化） */
+    --hero-gradient: linear-gradient(160deg, #cfe3c9 0%, #c2d8bb 45%, #b6cfae 75%, #aecaa3 100%);
+    --hero-text: #2c3a2b;
+    --hero-text-soft: #4f6347;
+    --hero-text-muted: #6f8a64;
+    --hero-ghost-border: rgba(44, 58, 43, 0.22);
+    --hero-ghost-hover-bg: rgba(44, 58, 43, 0.06);
+    --hero-ghost-hover-border: rgba(44, 58, 43, 0.4);
   }
 
   *,
@@ -136,18 +293,13 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
     max-width: var(--max-width);
     margin: 0 auto;
     padding: 2rem 1rem;
+    overflow: hidden; /* 防止 sticky 失效 */
   }
 
-  /* 平板：padding 加大 */
-  @media (min-width: 640px) {
-    main {
-      padding: 2rem 1.5rem;
-    }
-  }
-
-  /* 宽版：用于 quiz / 图册等需要更多空间的页面 */
+  /* 宽版：用于文章页等需要三栏布局的页面 */
   main.wide {
-    max-width: 95%;
+    max-width: 100%;
+    padding: 0; /* 移除 padding，由内部容器控制 */
   }
 
   a {

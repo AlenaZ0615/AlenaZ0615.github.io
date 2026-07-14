@@ -1,0 +1,891 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { storyCategories, getAllStories } from "../../data/interactive-stories";
+const totalStories = getAllStories().length;
+---
+
+<BaseLayout title="互动故事 · 闯关" description="用互动故事走进中国女性争取权利的历史。自由探索，收集每个故事的全部结局。" wide>
+  <div class="interact-hub">
+    <header class="hub-header">
+      <div class="hub-badge">📜 历史闯关</div>
+      <h1 class="hub-title">走进她的世界</h1>
+      <p class="hub-desc">
+        每一个互动故事都是一段历史。<br />
+        自由探索，收集每个故事的<strong>全部结局</strong>。
+      </p>
+      <div class="hub-progress" id="hub-progress">
+        <div class="hub-progress-info">
+          <span id="progress-label">总进度</span>
+          <span id="progress-text">0 / {totalStories} 关</span>
+        </div>
+        <div class="hub-progress-track">
+          <div class="hub-progress-fill" id="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+    </header>
+
+    <div class="challenge-list">
+      {storyCategories.map((category, ci) => (
+        <section class="challenge-category" data-category={category.id}>
+          <button class="category-header" type="button" aria-expanded={ci === 0 ? "true" : "false"}>
+            <span class="category-emoji">{category.emoji}</span>
+            <span class="category-name">{category.name}</span>
+            <span class="category-count">{category.stories.length} 关</span>
+            <span class="category-arrow">▾</span>
+          </button>
+
+          <div class="category-body" style={ci === 0 ? "" : "display: none;"}>
+            <p class="category-subtitle">{category.subtitle}</p>
+            <div class="story-grid">
+              {category.stories.map((story, si) => (
+                <button
+                  class="story-card story-unlocked"
+                  id={`story-${story.id}`}
+                  data-id={story.id}
+                  data-index={si}
+                  data-category={category.id}
+                  data-ink-src={story.inkSrc}
+                  data-color={story.color}
+                  data-endings={story.endings.length}
+                  data-unique-endings={new Set(story.endings.map(e => e.name)).size}
+                  data-href={story.href || ""}
+                >
+                  <div class="story-status-icon">🔓</div>
+                  <div class="story-emoji" style={`background: ${story.color}18`}>
+                    <span>{story.emoji}</span>
+                  </div>
+                  <div class="story-info">
+                    <h3 class="story-title"><span class="story-number">{si + 1}.</span> {story.title}</h3>
+                    <p class="story-subtitle">{story.subtitle}</p>
+                  </div>
+                  <div class="story-meta">
+                    <span class="story-type-badge" style={`background: ${story.color}15; color: ${story.color}`}>
+                      📜 剧情
+                    </span>
+                    <span class="story-ending-count" id={`ending-count-${story.id}`}></span>
+                  </div>
+                  <div class="story-action">开始体验 →</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      ))}
+    </div>
+  </div>
+
+  <!-- 弹窗 -->
+  <div class="modal-overlay" id="story-modal" style="display:none">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-container">
+      <div class="modal-header">
+        <span class="modal-title" id="modal-title"></span>
+        <button class="modal-close" id="modal-close" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body">
+        <!-- ink-story 组件将动态渲染到这里 -->
+      </div>
+      <div class="modal-footer" id="modal-footer">
+        <div class="endings-tracker" id="endings-tracker">
+          <div class="endings-label">发现结局</div>
+          <div class="endings-list" id="endings-list"></div>
+        </div>
+        <a class="modal-blog-link" id="modal-blog-link" target="_blank" rel="noopener noreferrer" style="display:none">📖 阅读完整背景文章 →</a>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  const STORAGE_KEY = "ink_progress";
+
+  interface Progress {
+    discovered: Record<string, string[]>;
+  }
+
+  function loadProgress(): Progress {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : { discovered: {} };
+    } catch {
+      return { discovered: {} };
+    }
+  }
+
+  function saveProgress(p: Progress) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+    } catch { /* ignore */ }
+  }
+
+  // 构建故事查找表
+  interface StoryInfo {
+    id: string;
+    categoryId: string;
+    index: number;
+    inkSrc: string;
+    color: string;
+    totalEndings: number;
+    uniqueEndings: number;
+    href?: string;
+  }
+
+  const storyMap = new Map<string, StoryInfo>();
+  const categoryStoryIds: Record<string, string[]> = {};
+
+  // 解析所有卡片
+  const cards = document.querySelectorAll<HTMLButtonElement>(".story-card");
+  cards.forEach((card) => {
+    const id = card.dataset.id!;
+    const cat = card.dataset.category!;
+    const idx = parseInt(card.dataset.index!, 10);
+    const endingCount = parseInt(card.dataset.endings!, 10);
+    const uniqueCount = parseInt(card.dataset.uniqueEndings!, 10);
+
+    storyMap.set(id, {
+      id,
+      categoryId: cat,
+      index: idx,
+      inkSrc: card.dataset.inkSrc!,
+      color: card.dataset.color!,
+      totalEndings: endingCount,
+      uniqueEndings: uniqueCount,
+      href: card.dataset.href || undefined,
+    });
+
+    if (!categoryStoryIds[cat]) categoryStoryIds[cat] = [];
+    categoryStoryIds[cat].push(id);
+  });
+
+  // ====== 分类折叠 ======
+  document.querySelectorAll(".category-header").forEach((header) => {
+    header.addEventListener("click", () => {
+      const section = header.closest(".challenge-category")!;
+      const body = section.querySelector<HTMLElement>(".category-body")!;
+      const isOpen = header.getAttribute("aria-expanded") === "true";
+
+      if (isOpen) {
+        header.setAttribute("aria-expanded", "false");
+        body.style.display = "none";
+      } else {
+        header.setAttribute("aria-expanded", "true");
+        body.style.display = "";
+      }
+    });
+  });
+
+  // ====== UI 更新 ======
+  function updateUI() {
+    const progress = loadProgress();
+
+    let completedCount = 0;
+
+    cards.forEach((card) => {
+      const id = card.dataset.id!;
+      const info = storyMap.get(id)!;
+      const discovered = progress.discovered[id] || [];
+      const isCompleted = discovered.length >= info.uniqueEndings;
+
+      // 更新状态类
+      card.classList.remove("story-unlocked", "story-completed");
+      if (isCompleted) {
+        card.classList.add("story-completed");
+      } else {
+        card.classList.add("story-unlocked");
+      }
+
+      // 更新状态图标
+      const iconEl = card.querySelector(".story-status-icon")!;
+      if (isCompleted) {
+        iconEl.textContent = "✅";
+        card.style.pointerEvents = "auto";
+        card.style.opacity = "1";
+      } else {
+        iconEl.textContent = "🔓";
+        card.style.pointerEvents = "auto";
+        card.style.opacity = "1";
+      }
+
+      // 按钮文字
+      const actionEl = card.querySelector(".story-action")!;
+      if (isCompleted) {
+        actionEl.textContent = "再次挑战 →";
+      } else {
+        actionEl.textContent = "开始体验 →";
+      }
+
+      // 结局计数
+      const endingCountEl = document.getElementById(`ending-count-${id}`)!;
+      endingCountEl.textContent = `🏆 ${discovered.length}/${info.uniqueEndings}`;
+
+      if (isCompleted) completedCount++;
+    });
+
+    // 总进度
+    const total = cards.length;
+    const pct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
+    document.getElementById("progress-text")!.textContent = `${completedCount} / ${total} 关`;
+    document.getElementById("progress-fill")!.style.width = `${pct}%`;
+  }
+
+  // ====== 弹窗管理 ======
+  let currentStoryId: string | null = null;
+  let endingCheckTimer: number | null = null;
+  const storyModal = document.getElementById("story-modal")!;
+  const modalBody = document.getElementById("modal-body")!;
+  const modalFooter = document.getElementById("modal-footer")!;
+  const modalTitle = document.getElementById("modal-title")!;
+  const modalBackdrop = document.getElementById("modal-backdrop")!;
+  const modalClose = document.getElementById("modal-close")!;
+  const endingsList = document.getElementById("endings-list")!;
+  const blogLink = document.getElementById("modal-blog-link")!;
+
+  function openModal(storyId: string) {
+    const info = storyMap.get(storyId);
+    if (!info) return;
+
+    currentStoryId = storyId;
+    modalTitle.textContent = document.querySelector(`#story-${storyId} .story-title`)?.textContent || "";
+
+    // 清理之前的 ink-story
+    modalBody.innerHTML = "";
+
+    // 创建 ink-story 组件
+    const storyEl = document.createElement("ink-story");
+    storyEl.setAttribute("src", info.inkSrc);
+    storyEl.setAttribute("color", info.color);
+    modalBody.appendChild(storyEl);
+
+    // 设置博客文章链接
+    if (info.href) {
+      blogLink.href = info.href;
+      blogLink.style.display = "";
+    } else {
+      blogLink.style.display = "none";
+    }
+
+    // 更新结局追踪面板
+    updateEndingsPanel(storyId);
+
+    // 显示弹窗
+    storyModal.style.display = "flex";
+    document.body.style.overflow = "hidden";
+
+    // 启动结局检测
+    startEndingDetection(storyId);
+  }
+
+  function closeModal() {
+    storyModal.style.display = "none";
+    document.body.style.overflow = "";
+    stopEndingDetection();
+
+    // 清理 ink-story
+    modalBody.innerHTML = "";
+
+    currentStoryId = null;
+    updateUI();
+  }
+
+  function startEndingDetection(storyId: string) {
+    stopEndingDetection();
+    const info = storyMap.get(storyId);
+    if (!info) return;
+
+    let sessionFound = new Set<string>();
+
+    endingCheckTimer = window.setInterval(() => {
+      const storyEl = modalBody.querySelector("ink-story");
+      if (!storyEl || !storyEl.shadowRoot) return;
+
+      const text = storyEl.shadowRoot.textContent || "";
+      if (text.includes("达成结局")) {
+        const matches = text.match(/达成结局：【([^】]+)】/g);
+        if (matches) {
+          matches.forEach((m: string) => {
+            const name = m.replace("达成结局：【", "").replace("】", "");
+            if (!sessionFound.has(name)) {
+              sessionFound.add(name);
+              const progress = loadProgress();
+              if (!progress.discovered[storyId]) {
+                progress.discovered[storyId] = [];
+              }
+              if (!progress.discovered[storyId].includes(name)) {
+                progress.discovered[storyId].push(name);
+                saveProgress(progress);
+                updateEndingsPanel(storyId);
+              }
+            }
+          });
+        }
+      }
+    }, 500);
+  }
+
+  function stopEndingDetection() {
+    if (endingCheckTimer !== null) {
+      clearInterval(endingCheckTimer);
+      endingCheckTimer = null;
+    }
+  }
+
+  function updateEndingsPanel(storyId: string) {
+    const info = storyMap.get(storyId);
+    if (!info) return;
+
+    const progress = loadProgress();
+    const discovered = progress.discovered[storyId] || [];
+    const uniqueCount = info.uniqueEndings;
+
+    endingsList.innerHTML = discovered.length > 0
+      ? discovered.map(name => `<span class="ending-badge discovered">${name}</span>`).join("")
+      : '<span class="ending-hint">还未发现任何结局，开始体验吧</span>';
+
+    const label = endingsList.closest(".endings-tracker")?.querySelector(".endings-label");
+    if (label) {
+      label.textContent = `🏆 发现结局 (${discovered.length}/${uniqueCount})`;
+    }
+  }
+
+  // ====== 卡片点击 -> 弹窗（全部放开，直接打开）======
+  cards.forEach((card) => {
+    card.addEventListener("click", () => {
+      const id = card.dataset.id!;
+      openModal(id);
+    });
+  });
+
+  // 关闭弹窗
+  modalClose.addEventListener("click", closeModal);
+  modalBackdrop.addEventListener("click", closeModal);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeModal();
+  });
+
+  // ====== 初始渲染 ======
+  updateUI();
+</script>
+
+<style>
+  .interact-hub {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  @media (min-width: 640px) {
+    .interact-hub {
+      padding: 2.5rem 1.5rem 4rem;
+    }
+  }
+
+  .hub-header {
+    text-align: center;
+    padding: 1rem 0 2rem;
+  }
+
+  @media (min-width: 640px) {
+    .hub-header {
+      padding: 2rem 0 2.5rem;
+    }
+  }
+
+  .hub-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, #7c3aed, #a78bfa);
+    color: white;
+    padding: 0.35rem 1.4rem;
+    border-radius: 24px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    margin-bottom: 1.2rem;
+    letter-spacing: 0.06em;
+    box-shadow: 0 2px 10px rgba(124, 58, 237, 0.25);
+  }
+
+  .hub-title {
+    font-size: clamp(1.5rem, 5vw, 2.2rem);
+    margin-bottom: 0.6rem;
+    line-height: 1.35;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--color-text);
+  }
+
+  .hub-desc {
+    color: var(--color-text-secondary);
+    font-size: 0.95rem;
+    max-width: 480px;
+    margin: 0 auto 1.5rem;
+    line-height: 1.8;
+  }
+
+  .hub-desc strong {
+    color: var(--color-text);
+  }
+
+  .hub-progress {
+    max-width: 400px;
+    margin: 0 auto;
+    padding: 1rem 1.25rem;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+  }
+
+  .hub-progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    margin-bottom: 0.5rem;
+  }
+
+  .hub-progress-track {
+    height: 8px;
+    background: var(--color-bg-secondary);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .hub-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #7c3aed, #a78bfa);
+    border-radius: 4px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .challenge-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .challenge-category {
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    overflow: hidden;
+    transition: box-shadow 0.2s ease;
+  }
+
+  .challenge-category:hover {
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  }
+
+  .category-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 1rem 1.25rem;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 1rem;
+    color: var(--color-text);
+    text-align: left;
+    transition: background 0.2s ease;
+  }
+
+  .category-header:hover {
+    background: var(--color-bg-secondary);
+  }
+
+  .category-emoji {
+    font-size: 1.4rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .category-name {
+    font-weight: 700;
+    font-size: 1.05rem;
+    flex: 1;
+  }
+
+  .category-count {
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
+    background: var(--color-bg-secondary);
+    padding: 0.15rem 0.6rem;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+
+  .category-arrow {
+    font-size: 0.7rem;
+    color: var(--color-text-secondary);
+    transition: transform 0.25s ease;
+  }
+
+  .category-header[aria-expanded="true"] .category-arrow {
+    transform: rotate(180deg);
+  }
+
+  .category-body {
+    padding: 0 1.25rem 1.25rem;
+  }
+
+  .category-subtitle {
+    font-size: 0.88rem;
+    color: var(--color-text-secondary);
+    line-height: 1.6;
+    margin: 0 0 1rem 0;
+    padding: 0.75rem 0.9rem;
+    background: var(--color-bg-secondary);
+    border-radius: 8px;
+  }
+
+  .story-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.7rem;
+  }
+
+  @media (min-width: 560px) {
+    .story-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .story-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem 1.1rem;
+    border-radius: 12px;
+    text-decoration: none;
+    color: var(--color-text);
+    border: 1.5px solid var(--color-border);
+    background: var(--color-card-bg);
+    transition: all 0.3s ease;
+    overflow: hidden;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: inherit;
+    text-align: left;
+    width: 100%;
+  }
+
+  .story-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--accent, transparent);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .story-card.story-unlocked {
+    --accent: #7c3aed;
+    cursor: pointer;
+  }
+
+  .story-card.story-unlocked:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(124, 58, 237, 0.12);
+    border-color: #7c3aed;
+  }
+
+  .story-card.story-unlocked:hover::before {
+    opacity: 1;
+  }
+
+  .story-card.story-completed {
+    --accent: #10b981;
+    border-color: #10b98140;
+  }
+
+  .story-card.story-completed::before {
+    background: #10b981;
+    opacity: 1;
+  }
+
+  .story-card.story-completed:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.1);
+  }
+
+  .story-status-icon {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.7rem;
+    font-size: 1rem;
+    line-height: 1;
+    z-index: 1;
+  }
+
+  .story-emoji {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 10px;
+    font-size: 1.3rem;
+    flex-shrink: 0;
+  }
+
+  .story-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .story-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin: 0 0 0.2rem 0;
+    line-height: 1.4;
+    color: var(--color-text);
+  }
+
+  .story-number {
+    color: var(--color-text-secondary);
+    font-weight: 600;
+    margin-right: 0.15em;
+  }
+
+  .story-subtitle {
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .story-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+
+  .story-type-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.15rem 0.5rem;
+    border-radius: 6px;
+    line-height: 1.5;
+  }
+
+  .story-ending-count {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+  }
+
+  .story-action {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #7c3aed;
+    transition: transform 0.2s ease;
+    margin-top: auto;
+  }
+
+  .story-card.story-completed .story-action {
+    color: #10b981;
+  }
+
+  .story-card.story-unlocked:hover .story-action {
+    transform: translateX(4px);
+  }
+
+  @media (min-width: 560px) {
+    .story-card {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .story-emoji {
+      width: 2.8rem;
+      height: 2.8rem;
+      font-size: 1.4rem;
+    }
+    .story-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .story-meta {
+      width: 100%;
+    }
+    .story-action {
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 559px) {
+    .story-card {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+    .story-emoji {
+      order: 0;
+    }
+    .story-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .story-meta {
+      width: 100%;
+      order: 3;
+    }
+    .story-action {
+      width: 100%;
+      order: 4;
+    }
+  }
+
+  /* ====== 弹窗 ====== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-container {
+    position: relative;
+    width: min(680px, calc(100vw - 2rem));
+    max-height: min(88vh, 720px);
+    background: var(--color-card-bg);
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: modalIn 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1;
+  }
+
+  @keyframes modalIn {
+    from {
+      opacity: 0;
+      transform: scale(0.95) translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--color-border);
+    flex-shrink: 0;
+  }
+
+  .modal-title {
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--color-text);
+  }
+
+  .modal-close {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+    line-height: 1;
+  }
+
+  .modal-close:hover {
+    background: var(--color-bg-secondary);
+    color: var(--color-text);
+  }
+
+  .modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem;
+    min-height: 200px;
+  }
+
+  .modal-footer {
+    border-top: 1px solid var(--color-border);
+    padding: 0.85rem 1.25rem;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .endings-tracker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .endings-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--color-text);
+  }
+
+  .endings-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .ending-badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+  }
+
+  .ending-badge.discovered {
+    background: #10b98118;
+    color: #10b981;
+    border: 1px solid #10b98130;
+  }
+
+  .ending-hint {
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+    font-style: italic;
+  }
+
+  .modal-blog-link {
+    font-size: 0.8rem;
+    color: #7c3aed;
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  .modal-blog-link:hover {
+    text-decoration: underline;
+  }
+</style>

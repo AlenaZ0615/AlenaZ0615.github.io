@@ -53,16 +53,17 @@ const recentPosts = allPosts
     <div class="module-subtitle">选择你关注的方向</div>
     <div class="tag-cards">
       {mod.tags.map((tag) => {
+        const isToolbox = tag === "工具箱";
         const count = tagCounts[tag] || 0;
         return (
-          <a href={`/tags/${tag}/`} class={`tag-card ${count === 0 ? "empty" : ""}`} style={`--mod-color: ${mod.color}`}>
+          <a href={isToolbox ? "/tools/" : `/tags/${tag}/`} class={`tag-card${count === 0 && !isToolbox ? " empty" : ""}`} style={`--mod-color: ${mod.color}`}>
             <div class="tag-card-top"></div>
             <div class="tag-card-body">
               <h2 class="tag-card-name">{tag}</h2>
-              <span class="tag-card-count">{count > 0 ? `${count} 篇文章` : "即将上线"}</span>
+              <span class="tag-card-count">{isToolbox ? "交互工具" : count > 0 ? `${count} 篇文章` : "即将上线"}</span>
             </div>
             <div class="tag-card-arrow">
-              <span>{count > 0 ? "浏览 →" : "敬请期待"}</span>
+              <span>{isToolbox ? "打开工具箱 →" : count > 0 ? "浏览 →" : "敬请期待"}</span>
             </div>
           </a>
         );

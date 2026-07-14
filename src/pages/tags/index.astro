@@ -5,45 +5,127 @@ import { modules } from "../../config";
 
 const allPosts = await getCollection("blog", ({ data }) => !data.draft);
 
-// 从实际文章标签统计
-const tagMap = new Map<string, number>();
-allPosts.forEach((post) => {
-  post.data.tags.forEach((tag: string) => {
-    tagMap.set(tag, (tagMap.get(tag) || 0) + 1);
+// ===== 第一层：subgroup（从 modules 配置派生） =====
+const subgroups = modules.map((mod) => ({
+  name: mod.name,
+  icon: mod.icon,
+  count: allPosts.filter((p) => p.data.subgroup === mod.name).length,
+}));
+
+// ===== 第二层：category（从 modules 的 tags 派生） =====
+const categories = modules.flatMap((mod) =>
+  mod.tags.map((tag) => ({
+    name: tag,
+    subgroup: mod.name,
+    count: allPosts.filter((p) => p.data.category === tag).length,
+  }))
+);
+
+// 分类→专题映射（供前端级联）
+const subgroupToCategories = modules.map((mod) => ({
+  subgroup: mod.name,
+  categories: mod.tags.map((tag) => ({
+    name: tag,
+    count: allPosts.filter((p) => p.data.category === tag).length,
+  })),
+}));
+
+// ===== 第三层：tag（从所有文章中自动提取） =====
+// 统计所有文章的 tags 字段
+const allTagCounts = new Map<string, number>();
+allPosts.forEach((p) => {
+  p.data.tags.forEach((t: string) => {
+    if (t && t.trim()) {
+      allTagCounts.set(t, (allTagCounts.get(t) || 0) + 1);
+    }
   });
 });
 
-// 确保 config.ts 的模块标签也出现在列表里（尚无文章则计数为 0）
-modules.forEach((mod) => {
-  mod.tags.forEach((tag) => {
-    if (!tagMap.has(tag)) tagMap.set(tag, 0);
-  });
-});
+// 按出现次数降序排序，取前 N 个作为筛选标签
+const topTags = Array.from(allTagCounts.entries())
+  .sort((a, b) => b[1] - a[1])
+  .map(([name, count]) => ({ name, count }));
 
-const allTags = Array.from(tagMap.entries())
-  .sort((a, b) => b[1] - a[1]);
+// 专题→标签映射（从文章实际数据计算）
+const categoryToTags = modules.flatMap((mod) =>
+  mod.tags.map((cat) => {
+    const catPosts = allPosts.filter((p) => p.data.category === cat);
+    const tagCounts = new Map<string, number>();
+    catPosts.forEach((p) => {
+      p.data.tags.forEach((t: string) => {
+        if (t && t.trim()) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+      });
+    });
+    return {
+      category: cat,
+      tags: Array.from(tagCounts.entries())
+        .filter(([, c]) => c > 0)
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count), // 按数量降序
+    };
+  })
+);
 
 const sorted = allPosts.sort(
   (a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime()
 );
 ---
 
-<BaseLayout title="归档" description="按标签筛选浏览全部文章">
+<BaseLayout title="归档" description="按分类浏览全部文章">
   <section class="archive-page">
     <h1 class="page-title">归档</h1>
 
-    <!-- 标签按钮区 -->
-    <div class="tag-cloud" id="tagCloud">
-      <button class="tag-chip active" data-tag="">全部 ({allPosts.length})</button>
-      {allTags.map(([tag, count]) => (
-        <button class="tag-chip" data-tag={tag}>{tag} ({count})</button>
-      ))}
+    <!-- 三层筛选 -->
+    <div class="filter-rows" id="filterRows"
+      data-subgroup-map={JSON.stringify(subgroupToCategories)}
+      data-category-tag-map={JSON.stringify(categoryToTags)}
+      data-all-tags={JSON.stringify(topTags)}
+    >
+      <!-- 第一层：subgroup -->
+      <div class="filter-row">
+        <span class="filter-label">分类</span>
+        <div class="filter-chips">
+          <button class="chip active" data-layer="subgroup" data-value="">全部</button>
+          {subgroups.map((sg) => (
+            <button class="chip" data-layer="subgroup" data-value={sg.name}>
+              {sg.icon} {sg.name} ({sg.count})
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <!-- 第二层：category（由 JS 级联控制） -->
+      <div class="filter-row">
+        <span class="filter-label">专题</span>
+        <div class="filter-chips" id="categoryChips">
+          <button class="chip active" data-layer="category" data-value="">全部</button>
+        </div>
+      </div>
+
+      <!-- 第三层：tag（由 JS 级联控制） -->
+      <div class="filter-row">
+        <span class="filter-label">标签</span>
+        <div class="filter-chips" id="tagChips">
+          <button class="chip active" data-layer="tag" data-value="">全部</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 筛选提示 -->
+    <div class="filter-info" id="filterInfo" style="display:none">
+      <span id="filterText"></span>
+      <button class="clear-all" id="clearAll">✕ 清除筛选</button>
     </div>
 
     <!-- 文章列表 -->
     <ul class="post-list" id="postList">
       {sorted.map((post) => (
-        <li class="post-item" data-tags={JSON.stringify(post.data.tags)}>
+        <li
+          class="post-item"
+          data-subgroup={post.data.subgroup || ""}
+          data-category={post.data.category || ""}
+          data-tags={JSON.stringify(post.data.tags)}
+        >
           <time class="post-date" datetime={post.data.pubDate.toISOString()}>
             {post.data.pubDate.toLocaleDateString("zh-CN", {
               year: "numeric",
@@ -56,12 +138,15 @@ const sorted = allPosts.sort(
           </a>
           <span class="post-tags">
             {post.data.tags.map((t: string) => (
-              <button class="mini-tag" data-tag={t} type="button">{t}</button>
+              <span class="mini-tag">{t}</span>
             ))}
           </span>
         </li>
       ))}
     </ul>
+
+    <!-- 分页 -->
+    <nav class="client-pagination" id="clientPagination"></nav>
   </section>
 </BaseLayout>
 
@@ -86,21 +171,41 @@ const sorted = allPosts.sort(
     background-clip: text;
   }
 
-  /* ====== 标签按钮区 ====== */
-  .tag-cloud {
+  /* ====== 三层筛选 ====== */
+  .filter-rows {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    flex-direction: column;
     gap: 0.5rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1.5rem;
     padding-bottom: 1.25rem;
     border-bottom: 1px solid var(--color-border);
   }
 
-  .tag-chip {
+  .filter-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  .filter-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    min-width: 2em;
+    padding-top: 0.2em;
+  }
+
+  .filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  :global(.chip) {
     display: inline-block;
-    font-size: 0.82rem;
-    padding: 0.3em 0.85em;
+    font-size: 0.78rem;
+    padding: 0.2em 0.7em;
     border-radius: 20px;
     border: 1px solid var(--color-border);
     color: var(--color-text-secondary);
@@ -111,19 +216,51 @@ const sorted = allPosts.sort(
     line-height: inherit;
   }
 
-  .tag-chip:hover {
+  :global(.chip:hover) {
     border-color: var(--color-primary);
     color: var(--color-primary);
   }
 
-  .tag-chip.active {
+  :global(.chip.active) {
     color: #fff;
     background: var(--color-primary);
     border-color: var(--color-primary);
   }
 
-  .tag-chip.active:hover {
+  :global(.chip.active:hover) {
     color: #fff;
+  }
+
+  /* ====== 筛选提示 ====== */
+  .filter-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    margin-bottom: 0.75rem;
+    background: var(--color-bg-secondary);
+    border-radius: 10px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+  }
+
+  .clear-all {
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    padding: 0.15em 0.6em;
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .clear-all:hover {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
   }
 
   /* ====== 文章列表 ====== */
@@ -139,7 +276,6 @@ const sorted = allPosts.sort(
     padding: 0.6rem 0;
     border-bottom: 1px dashed var(--color-border);
     flex-wrap: wrap;
-    transition: opacity 0.2s ease;
   }
 
   .post-item.hidden {
@@ -192,51 +328,263 @@ const sorted = allPosts.sort(
     border-radius: 10px;
     border: 1px solid var(--color-border);
     white-space: nowrap;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    font-family: inherit;
-    line-height: inherit;
   }
 
-  .mini-tag:hover {
-    color: var(--color-primary);
+  /* ====== 客户端分页 ====== */
+  .client-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    margin-top: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  .client-pagination:empty {
+    display: none;
+  }
+
+  .pg-btn {
+    padding: 0.4rem 0.75rem;
+    border-radius: var(--radius);
+    font-size: clamp(0.82rem, 2vw, 0.9rem);
+    font-weight: 500;
+    border: 1px solid var(--color-border);
+    transition: all 0.2s ease;
+    color: var(--color-text);
+    cursor: pointer;
+    background: var(--color-card-bg);
+    font-family: inherit;
+  }
+
+  .pg-btn:hover:not(.disabled) {
+    background-color: var(--color-primary);
+    color: white;
+    border-color: var(--color-primary);
+  }
+
+  .pg-btn.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .pg-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius);
+    font-size: clamp(0.82rem, 2vw, 0.9rem);
+    font-weight: 500;
+    border: 1px solid var(--color-border);
+    transition: all 0.2s ease;
+    color: var(--color-text);
+    cursor: pointer;
+    background: var(--color-card-bg);
+    font-family: inherit;
+  }
+
+  @media (min-width: 640px) {
+    .pg-num {
+      width: 36px;
+      height: 36px;
+    }
+  }
+
+  .pg-num:hover {
+    background-color: var(--color-bg-secondary);
+  }
+
+  .pg-num.active {
+    background-color: var(--color-primary);
+    color: white;
     border-color: var(--color-primary);
   }
 </style>
 
 <script is:inline>
-  const tagCloud = document.getElementById("tagCloud");
-  const postList = document.getElementById("postList");
-  const items = postList.querySelectorAll(".post-item");
-  const chips = tagCloud.querySelectorAll(".tag-chip");
+  (function () {
+    var filterRows = document.getElementById("filterRows");
+    var categoryChips = document.getElementById("categoryChips");
+    var tagChips = document.getElementById("tagChips");
+    var postList = document.getElementById("postList");
+    var filterInfo = document.getElementById("filterInfo");
+    var filterText = document.getElementById("filterText");
+    var clearAll = document.getElementById("clearAll");
+    var paginationNav = document.getElementById("clientPagination");
+    var allItems = Array.from(postList.querySelectorAll(".post-item"));
+    var POSTS_PER_PAGE = 20;
+    var currentPage = 1;
+    var filters = { subgroup: "", category: "", tag: "" };
 
-  function filterByTag(tag) {
-    chips.forEach(function (c) {
-      c.classList.toggle("active", c.dataset.tag === tag);
-    });
+    // 服务端传入的映射数据
+    var subgroupToCategories = JSON.parse(document.getElementById('filterRows').dataset.subgroupMap || '[]');
+    var categoryToTags = JSON.parse(document.getElementById('filterRows').dataset.categoryTagMap || '[]');
+    var allManualTags = JSON.parse(document.getElementById('filterRows').dataset.allTags || '[]');
 
-    if (!tag) {
-      items.forEach(function (item) { item.classList.remove("hidden"); });
-      return;
+    // ===== 级联：更新专题按钮 =====
+    function updateCategories() {
+      var cats;
+      if (!filters.subgroup) {
+        // 未选分类：显示所有专题
+        cats = [];
+        subgroupToCategories.forEach(function (g) { cats = cats.concat(g.categories); });
+      } else {
+        // 已选分类：只显示该分类下的专题
+        var group = subgroupToCategories.find(function (g) { return g.subgroup === filters.subgroup; });
+        cats = group ? group.categories : [];
+      }
+      // 重建按钮
+      categoryChips.innerHTML = '<button class="chip active" data-layer="category" data-value="">全部</button>';
+      cats.forEach(function (c) {
+        if (c.count === 0) return;
+        var btn = document.createElement("button");
+        btn.className = "chip";
+        btn.dataset.layer = "category";
+        btn.dataset.value = c.name;
+        btn.textContent = c.name + " (" + c.count + ")";
+        categoryChips.appendChild(btn);
+      });
     }
 
-    items.forEach(function (item) {
-      var tags = JSON.parse(item.dataset.tags || "[]");
-      item.classList.toggle("hidden", !tags.includes(tag));
+    // ===== 级联：更新标签按钮 =====
+    function updateTags() {
+      var tags;
+      if (!filters.category) {
+        // 未选专题：显示所有手动维护的标签
+        tags = allManualTags;
+      } else {
+        // 已选专题：只显示该专题下的标签
+        var entry = categoryToTags.find(function (e) { return e.category === filters.category; });
+        tags = entry ? entry.tags : [];
+      }
+      tagChips.innerHTML = '<button class="chip active" data-layer="tag" data-value="">全部</button>';
+      tags.forEach(function (t) {
+        var btn = document.createElement("button");
+        btn.className = "chip";
+        btn.dataset.layer = "tag";
+        btn.dataset.value = t.name;
+        btn.textContent = t.name + " (" + t.count + ")";
+        tagChips.appendChild(btn);
+      });
+    }
+
+    // ===== 点击筛选 =====
+    filterRows.addEventListener("click", function (e) {
+      var chip = e.target.closest(".chip");
+      if (!chip) return;
+      e.preventDefault();
+      var layer = chip.dataset.layer;
+      var value = chip.dataset.value || "";
+      filters[layer] = value;
+      currentPage = 1;
+
+      // 级联逻辑
+      if (layer === "subgroup") {
+        filters.category = "";
+        filters.tag = "";
+        updateCategories();
+        updateTags();
+      } else if (layer === "category") {
+        filters.tag = "";
+        updateTags();
+      }
+
+      updateChipStates();
+      applyFilters();
     });
-  }
 
-  tagCloud.addEventListener("click", function (e) {
-    var btn = e.target.closest(".tag-chip");
-    if (!btn) return;
-    e.preventDefault();
-    filterByTag(btn.dataset.tag || "");
-  });
+    clearAll.addEventListener("click", function () {
+      filters = { subgroup: "", category: "", tag: "" };
+      currentPage = 1;
+      updateCategories();
+      updateTags();
+      updateChipStates();
+      applyFilters();
+    });
 
-  postList.addEventListener("click", function (e) {
-    var btn = e.target.closest(".mini-tag");
-    if (!btn) return;
-    e.preventDefault();
-    filterByTag(btn.dataset.tag || "");
-  });
+    function updateChipStates() {
+      filterRows.querySelectorAll(".chip").forEach(function (c) {
+        var layer = c.dataset.layer;
+        var value = c.dataset.value || "";
+        c.classList.toggle("active", value === filters[layer]);
+      });
+    }
+
+    function applyFilters() {
+      var parts = [];
+      if (filters.subgroup) parts.push(filters.subgroup);
+      if (filters.category) parts.push(filters.category);
+      if (filters.tag) parts.push("#" + filters.tag);
+      filterInfo.style.display = parts.length > 0 ? "flex" : "none";
+      if (parts.length > 0) filterText.textContent = "筛选：" + parts.join(" · ");
+      renderPage();
+    }
+
+    function matchItem(item) {
+      if (filters.subgroup && item.dataset.subgroup !== filters.subgroup) return false;
+      if (filters.category && item.dataset.category !== filters.category) return false;
+      if (filters.tag) {
+        var tags = JSON.parse(item.dataset.tags || "[]");
+        if (!tags.includes(filters.tag)) return false;
+      }
+      return true;
+    }
+
+    function renderPage() {
+      var filtered = allItems.filter(matchItem);
+      var total = filtered.length;
+      var totalPages = Math.ceil(total / POSTS_PER_PAGE) || 1;
+      if (currentPage > totalPages) currentPage = totalPages;
+      allItems.forEach(function (item) { item.classList.add("hidden"); });
+      var start = (currentPage - 1) * POSTS_PER_PAGE;
+      var end = Math.min(start + POSTS_PER_PAGE, total);
+      for (var i = start; i < end; i++) filtered[i].classList.remove("hidden");
+      renderPagination(totalPages);
+    }
+
+    function renderPagination(totalPages) {
+      paginationNav.innerHTML = "";
+      if (totalPages <= 1) return;
+      var maxVisible = 5;
+      var startP = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+      var endP = Math.min(totalPages, startP + maxVisible - 1);
+      if (endP - startP + 1 < maxVisible) startP = Math.max(1, endP - maxVisible + 1);
+
+      var prevBtn = document.createElement("button");
+      prevBtn.className = "pg-btn" + (currentPage === 1 ? " disabled" : "");
+      prevBtn.textContent = "← 上一页";
+      prevBtn.disabled = currentPage === 1;
+      prevBtn.addEventListener("click", function () { goTo(currentPage - 1); });
+      paginationNav.appendChild(prevBtn);
+
+      for (var p = startP; p <= endP; p++) {
+        var numBtn = document.createElement("button");
+        numBtn.className = "pg-num" + (p === currentPage ? " active" : "");
+        numBtn.textContent = String(p);
+        numBtn.addEventListener("click", (function (page) { return function () { goTo(page); }; })(p));
+        paginationNav.appendChild(numBtn);
+      }
+
+      var nextBtn = document.createElement("button");
+      nextBtn.className = "pg-btn" + (currentPage === totalPages ? " disabled" : "");
+      nextBtn.textContent = "下一页 →";
+      nextBtn.disabled = currentPage === totalPages;
+      nextBtn.addEventListener("click", function () { goTo(currentPage + 1); });
+      paginationNav.appendChild(nextBtn);
+    }
+
+    function goTo(page) {
+      currentPage = page;
+      renderPage();
+      var target = filterInfo.style.display !== "none" ? filterInfo : postList;
+      if (target.offsetTop) window.scrollTo({ top: target.offsetTop - 20, behavior: "smooth" });
+    }
+
+    // 初始化
+    updateCategories();
+    updateTags();
+    renderPage();
+  })();
 </script>

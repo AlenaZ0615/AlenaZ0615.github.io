@@ -22,3 +22,15 @@ Thumbs.db
 
 # logs
 *.log
+
+# debug / scratch scripts (root level)
+/_list-posts.cjs
+/_split-data.js
+/_test-ink.cjs
+/_test-ink.mjs
+/_verify.js
+/_gen-og.cjs
+/compile-ink.cjs
+
+# debug screenshots
+/sidebar-*.png

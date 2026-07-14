@@ -1,12 +1,10 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import LottiePlayer from "../components/LottiePlayer.astro";
 import { getCollection } from "astro:content";
 import { modules, type ModuleInfo } from "../config";
 
 const allPosts = await getCollection("blog", ({ data }) => !data.draft);
 
-// 计算每个模块的文章总数（去重：一篇文章有多个同模块标签只计一次）
 function getModuleCount(mod: ModuleInfo): number {
   const tagSet = new Set(mod.tags);
   return allPosts.filter((post) =>
@@ -14,528 +12,645 @@ function getModuleCount(mod: ModuleInfo): number {
   ).length;
 }
 
-// 精选文章轮播：取最新的 6 篇（如果有 heroImage 的优先）
-const carouselPosts = allPosts
-  .sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime())
-  .slice(0, 6);
-
-// 轮播配色（与模块卡片色对应，按文章主题匹配）
-const carouselColors = [
-  { bg: "linear-gradient(135deg, #c77d8d 0%, #e8b4c2 50%, #f5d0d9 100%)", emoji: "🔍" },
-  { bg: "linear-gradient(135deg, #2563eb 0%, #60a5fa 50%, #93c5fd 100%)", emoji: "⚖️" },
-  { bg: "linear-gradient(135deg, #7c3aed 0%, #a78bfa 50%, #c4b5fd 100%)", emoji: "⭐" },
-  { bg: "linear-gradient(135deg, #059669 0%, #34d399 50%, #6ee7b7 100%)", emoji: "🌍" },
-  { bg: "linear-gradient(135deg, #db2777 0%, #f472b6 50%, #f9a8d4 100%)", emoji: "📊" },
-  { bg: "linear-gradient(135deg, #0891b2 0%, #22d3ee 50%, #67e8f9 100%)", emoji: "💪" },
-];
+// 为每个模块取最多3篇代表文章
+function getModulePosts(mod: ModuleInfo) {
+  const tagSet = new Set(mod.tags);
+  return allPosts
+    .filter((post) => post.data.tags.some((tag) => tagSet.has(tag)))
+    .sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime())
+    .slice(0, 3);
+}
 ---
 
-<BaseLayout title="首页" description="中国女权观察 — 关注中国女性权益发展、法律维权、身心健康与文化观察" wide>
-  <!-- 轮播图 -->
-  <section class="carousel-section" id="carousel">
-    <div class="carousel-track" id="carouselTrack">
-      {carouselPosts.map((post, i) => {
-        const color = carouselColors[i % carouselColors.length];
-        const firstTag = post.data.tags[0] || "";
-        return (
-          <div class="carousel-slide">
-            <a href={`/blog/${post.id}/`} class="slide-card" style={`--slide-bg: ${color.bg}`}>
-              <div class="slide-badge">精选推荐</div>
-              <div class="slide-emoji">{color.emoji}</div>
-              <div class="slide-content">
-                {firstTag && <span class="slide-tag">{firstTag}</span>}
-                <h2 class="slide-title">{post.data.title}</h2>
-                <p class="slide-desc">{post.data.description}</p>
-                <div class="slide-footer">
-                  <time class="slide-date">
-                    {post.data.pubDate.toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}
-                  </time>
-                  <span class="slide-arrow">阅读全文 →</span>
-                </div>
-              </div>
-            </a>
-          </div>
-        );
-      })}
+<BaseLayout title="首页" description="看见她 — 关注中国女性权益发展、记录权益进步、科普法律知识" wide>
+
+  <!-- ========== 第一屏：品牌定位（全屏 + 动态背景） ========== -->
+  <section class="hero-full" id="hero">
+    <canvas id="heroCanvas"></canvas>
+    <div class="hero-overlay"></div>
+    <div id="lpPopup" class="lp-popup">
+      <div class="lp-popup-name" id="lpPopupName"></div>
+      <div class="lp-popup-info" id="lpPopupInfo"></div>
     </div>
-
-    <!-- 导航按钮 -->
-    <button class="carousel-btn carousel-prev" id="carouselPrev" aria-label="上一张">‹</button>
-    <button class="carousel-btn carousel-next" id="carouselNext" aria-label="下一张">›</button>
-
-    <!-- 圆点指示器 -->
-    <div class="carousel-dots" id="carouselDots">
-      {carouselPosts.map((_, i) => (
-        <button class={`carousel-dot ${i === 0 ? "active" : ""}`} data-index={i} aria-label={`第 ${i + 1} 张`}></button>
-      ))}
+    <div class="hero-content">
+      <h1 class="hero-brand">看 见 她</h1>
+      <p class="hero-tagline">记录中国女性的力量与权利争取</p>
+      <p class="hero-quote">"以整理促思考，以记录为方法，在书写中看见她。"</p>
+      <div class="hero-actions">
+        <a href="/blog/awakening/入门指南/01日常不适/" class="hero-btn hero-btn-primary">开始阅读</a>
+        <a href="#about" class="hero-btn hero-btn-ghost" id="learnMoreBtn">了解这个网站</a>
+      </div>
+    </div>
+    <div class="hero-scroll-hint" id="scrollHint">
+      <span>向下滚动</span>
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 4v12M5 11l5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
     </div>
   </section>
 
-  <section class="hero">
-    <div class="hero-deco">
-      <LottiePlayer src="/lottie/gentle-pulse.json" width={140} height={140} />
-    </div>
-    <h1 class="hero-title">
-      关注中国女性，看见<span class="gradient-text">她力量</span>
-    </h1>
-    <p class="hero-subtitle">
-      聚焦中国女权发展，记录权益进步，科普法律知识。<br />
+  <!-- ========== 第二屏：一句话说明 ========== -->
+  <section class="statement" id="statement">
+    <h2 class="statement-title">关注中国女性，看见<span class="grad">她力量</span></h2>
+    <p class="statement-desc">
+      聚焦中国女权发展，记录权益进步，科普法律知识。<br>
       以国际视野为镜，推动中国女性走向更平等的未来。
     </p>
   </section>
 
-  <section class="modules">
-    {
-      modules.map((mod) => {
-        const count = getModuleCount(mod);
-        return (
-          <a href={`/modules/${mod.slug}/`} class={`module-card ${count === 0 ? "empty" : ""}`} style={`--mod-color: ${mod.color}`}>
-            <span class="module-card-icon">{mod.icon}</span>
-            <h2 class="module-card-name">{mod.name}</h2>
-            <p class="module-card-desc">{mod.desc}</p>
-            <span class="module-card-arrow">{count > 0 ? `${count} 篇 · 进入 →` : "即将上线"}</span>
+  <!-- ========== 第三屏起：六大模块（左右交替 + 文章链接） ========== -->
+  <section class="modules-section">
+    <h2 class="modules-heading">从这里开始探索</h2>
+    {modules.map((mod, idx) => {
+      const count = getModuleCount(mod);
+      const posts = getModulePosts(mod);
+      const isLeft = idx % 2 === 0;
+      return (
+        <div class={`module-row ${isLeft ? 'row-left' : 'row-right'}`}>
+          <a href={`/modules/${mod.slug}/`} class="module-info-card" style={`--mc: ${mod.color}`}>
+            <span class="mic-icon">{mod.icon}</span>
+            <h3 class="mic-name">{mod.name}</h3>
+            <p class="mic-desc">{mod.desc}</p>
+            <span class="mic-count">{count} 篇文章 →</span>
           </a>
-        );
-      })
-    }
+          <div class="module-articles">
+            {posts.length > 0 ? posts.map((post) => (
+              <a href={`/blog/${post.id}/`} class="article-link-card">
+                <span class="alc-tag" style={`--tag-c: ${mod.color}`}>{post.data.tags[0]}</span>
+                <span class="alc-title">{post.data.title}</span>
+                <span class="alc-desc">{post.data.description}</span>
+              </a>
+            )) : <p class="module-empty">即将上线</p>}
+          </div>
+        </div>
+      );
+    })}
   </section>
+
+  <!-- ========== 关于这个网站（融入页面） ========== -->
+  <section class="about-section" id="about">
+    <div class="about-inner">
+      <p class="about-lead">关于这个网站</p>
+      <p class="about-text">
+        这个网站由一个人独立维护，记录中国女性的故事与权利争取。<br>
+        如果你有任何建议、投稿或想说的，欢迎联系。
+      </p>
+      <div class="about-links">
+        <a href="/about/" class="about-link">了解更多</a>
+        <span class="about-sep">·</span>
+        <a href="/about/#contact" class="about-link">联系我</a>
+      </div>
+    </div>
+  </section>
+
 </BaseLayout>
 
 <style>
-  /* ====== Hero ====== */
-  .hero {
-    text-align: center;
-    padding: 2rem 0 1.5rem;
+  /* ====== 全屏 Hero ====== */
+  .hero-full {
     position: relative;
+    width: 100%;
+    height: 100vh;
+    min-height: 600px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     overflow: hidden;
+    background: var(--hero-gradient);
   }
-
-  @media (min-width: 640px) {
-    .hero {
-      padding: 3rem 0 2rem;
-    }
-  }
-
-  .hero-deco {
+  /* 暖色粒子 Canvas */
+  #heroCanvas {
     position: absolute;
-    top: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    pointer-events: none;
-    opacity: 1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     z-index: 0;
   }
-
-  .hero-title {
-    position: relative;
+  .hero-overlay {
+    position: absolute;
+    inset: 0;
     z-index: 1;
-    font-size: clamp(1.6rem, 5vw, 2.25rem);
-    margin-bottom: 0.6rem;
-    font-weight: 800;
-    color: var(--color-text);
+    pointer-events: none;
+  }
+  .hero-content {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    color: var(--hero-text);
+    padding: 0 1.5rem;
+  }
+  .hero-brand {
+    font-size: clamp(2.8rem, 8vw, 5rem);
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    margin-bottom: 0.5rem;
+    line-height: 1.2;
+    color: var(--hero-text);
+    text-shadow: 0 0 60px rgba(199,125,141,0.2), 0 2px 4px rgba(0,0,0,0.06);
+  }
+  .hero-tagline {
+    font-size: clamp(1rem, 3vw, 1.35rem);
+    color: var(--hero-text-soft);
+    margin-bottom: 1.2rem;
+    font-weight: 400;
+    letter-spacing: 0.08em;
+  }
+  .hero-quote {
+    font-size: clamp(0.85rem, 2vw, 1rem);
+    color: var(--hero-text-muted);
+    font-style: italic;
+    max-width: 480px;
+    margin: 0 auto 2.5rem;
+    line-height: 1.7;
   }
 
-  .gradient-text {
+  .hero-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .hero-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.75rem 2rem;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.3s ease;
+    letter-spacing: 0.04em;
+  }
+  .hero-btn-primary {
+    background: #c77d8d;
+    color: #fff;
+    box-shadow: 0 4px 24px rgba(199,125,141,0.35);
+  }
+  .hero-btn-primary:hover {
+    background: #d99aad;
+    box-shadow: 0 6px 32px rgba(199,125,141,0.5);
+    transform: translateY(-2px);
+  }
+  .hero-btn-ghost {
+    border: 1.5px solid rgba(61,43,36,0.2);
+    color: #6b5248;
+  }
+  .hero-btn-ghost:hover {
+    background: rgba(61,43,36,0.06);
+    border-color: rgba(61,43,36,0.4);
+    color: #3d2b24;
+  }
+  .hero-scroll-hint {
+    position: absolute;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    color: var(--hero-text-muted);
+    font-size: 0.78rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    animation: hintBounce 2s ease-in-out infinite;
+  }
+  @keyframes hintBounce {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(6px); }
+  }
+
+  /* ====== 一句话说明 ====== */
+  .statement {
+    text-align: center;
+    padding: 5rem 1.5rem;
+    max-width: 700px;
+    margin: 0 auto;
+  }
+  .statement-title {
+    font-size: clamp(1.5rem, 4vw, 2.2rem);
+    font-weight: 800;
+    margin-bottom: 1rem;
+    line-height: 1.4;
+  }
+  .grad {
     background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
-
-  .hero-subtitle {
-    font-size: clamp(0.9rem, 2.2vw, 1.05rem);
+  .statement-desc {
+    font-size: clamp(0.95rem, 2.2vw, 1.1rem);
     color: var(--color-text-secondary);
-    line-height: 1.7;
-    max-width: 560px;
+    line-height: 1.8;
+  }
+
+  /* ====== 模块区域 ====== */
+  .modules-section {
+    max-width: 960px;
     margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
   }
-
-  /* ====== 轮播 ====== */
-  .carousel-section {
-    position: relative;
-    width: 100vw;
-    margin: -2rem calc(-50vw + 50%) 1.5rem;
-    overflow: hidden;
-  }
-
-  @media (min-width: 640px) {
-    .carousel-section {
-      margin-bottom: 2rem;
-    }
-  }
-
-  .carousel-track {
-    display: flex;
-    transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-    will-change: transform;
-  }
-
-  .carousel-slide {
-    flex: 0 0 100%;
-    min-width: 100%;
-  }
-
-  .slide-card {
-    display: block;
-    text-decoration: none;
-    color: #fff;
-    padding: 2rem 1.5rem;
-    background: var(--slide-bg);
-    position: relative;
-    overflow: hidden;
-    min-height: 200px;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-  }
-
-  @media (min-width: 640px) {
-    .slide-card {
-      padding: 3rem 2.5rem;
-      min-height: 260px;
-    }
-  }
-
-  .slide-card:hover {
-    box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.08);
-  }
-
-  .slide-badge {
-    position: absolute;
-    top: 14px;
-    right: 14px;
-    font-size: 0.72rem;
-    background: rgba(255, 255, 255, 0.25);
-    backdrop-filter: blur(6px);
-    padding: 0.2em 0.7em;
-    border-radius: 12px;
-    letter-spacing: 0.03em;
-  }
-
-  @media (min-width: 640px) {
-    .slide-badge {
-      top: 18px;
-      right: 18px;
-      font-size: 0.78rem;
-    }
-  }
-
-  .slide-emoji {
-    font-size: 3rem;
-    margin-bottom: 0.75rem;
-    line-height: 1;
-  }
-
-  @media (min-width: 640px) {
-    .slide-emoji {
-      font-size: 3.5rem;
-    }
-  }
-
-  .slide-content {
-    position: relative;
-    z-index: 1;
-  }
-
-  .slide-tag {
-    display: inline-block;
-    font-size: 0.72rem;
-    background: rgba(255, 255, 255, 0.25);
-    padding: 0.15em 0.65em;
-    border-radius: 10px;
-    margin-bottom: 0.5rem;
-  }
-
-  .slide-title {
-    font-size: clamp(1.15rem, 3.5vw, 1.45rem);
+  .modules-heading {
+    text-align: center;
+    font-size: clamp(1.3rem, 3.5vw, 1.8rem);
     font-weight: 800;
-    margin-bottom: 0.4rem;
-    line-height: 1.35;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    margin-bottom: 3rem;
+    color: var(--color-text);
   }
 
-  .slide-desc {
-    font-size: clamp(0.82rem, 2vw, 0.92rem);
-    opacity: 0.9;
-    line-height: 1.55;
-    margin-bottom: 1rem;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .slide-footer {
+  /* 模块行：左右交替 */
+  .module-row {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 2rem;
+    align-items: stretch;
+    margin-bottom: 3rem;
   }
-
-  .slide-date {
-    font-size: 0.78rem;
-    opacity: 0.8;
-    font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  .module-row.row-left {
+    flex-direction: row;
   }
-
-  .slide-arrow {
-    font-size: 0.88rem;
-    font-weight: 700;
-    transition: transform 0.2s ease;
+  .module-row.row-right {
+    flex-direction: row-reverse;
   }
-
-  .slide-card:hover .slide-arrow {
-    transform: translateX(4px);
-  }
-
-  /* 导航按钮 */
-  .carousel-btn {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 38px;
-    height: 38px;
-    border: none;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(4px);
-    color: #333;
-    font-size: 1.4rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 5;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-    transition: all 0.2s ease;
-    line-height: 1;
-    padding: 0;
-  }
-
-  .carousel-btn:hover {
-    background: #fff;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  }
-
-  .carousel-prev { left: 10px; }
-  .carousel-next { right: 10px; }
-
-  @media (min-width: 640px) {
-    .carousel-btn {
-      width: 44px;
-      height: 44px;
-      font-size: 1.6rem;
-    }
-    .carousel-prev { left: 14px; }
-    .carousel-next { right: 14px; }
-  }
-
-  /* 圆点指示器 */
-  .carousel-dots {
-    display: flex;
-    justify-content: center;
-    gap: 0.5rem;
-    margin-top: 0.85rem;
-  }
-
-  .carousel-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: none;
-    background: var(--color-border);
-    cursor: pointer;
-    padding: 0;
-    transition: all 0.3s ease;
-  }
-
-  .carousel-dot.active {
-    background: var(--color-primary);
-    width: 24px;
-    border-radius: 4px;
-  }
-
-  /* ====== 模块卡片网格 ====== */
-  .modules {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1rem;
-    padding: 1.5rem 0 1rem;
-  }
-
-  @media (min-width: 500px) {
-    .modules {
-      grid-template-columns: repeat(2, 1fr);
-      gap: 1.25rem;
+  @media (max-width: 700px) {
+    .module-row,
+    .module-row.row-right {
+      flex-direction: column;
     }
   }
 
-  @media (min-width: 900px) {
-    .modules {
-      grid-template-columns: repeat(3, 1fr);
-      gap: 1.5rem;
-    }
-  }
-
-  /* ====== 模块卡片 ====== */
-  .module-card {
+  /* 模块信息卡 */
+  .module-info-card {
+    flex: 0 0 260px;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 1.75rem 1.25rem;
+    justify-content: center;
+    padding: 2rem 1.5rem;
     background: var(--color-card-bg);
     border: 1px solid var(--color-border);
-    border-radius: 16px;
+    border-left: 4px solid var(--mc);
+    border-radius: 12px;
     text-decoration: none;
     color: var(--color-text);
     transition: all 0.3s ease;
-    position: relative;
-    overflow: hidden;
   }
-
-  .module-card::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: var(--mod-color);
+  .module-row.row-right .module-info-card {
+    border-left: 1px solid var(--color-border);
+    border-right: 4px solid var(--mc);
   }
-
-  .module-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
-    border-color: var(--mod-color);
+  @media (max-width: 700px) {
+    .module-info-card,
+    .module-row.row-right .module-info-card {
+      flex: none;
+      border-left: 4px solid var(--mc);
+      border-right: none;
+    }
   }
-
-  .module-card.empty {
-    opacity: 0.55;
-    cursor: default;
+  .module-info-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.08);
+    border-color: var(--mc);
   }
-
-  .module-card.empty::before {
-    background: var(--color-border);
+  .mic-icon {
+    font-size: 2.2rem;
+    margin-bottom: 0.6rem;
   }
-
-  .module-card.empty:hover {
-    transform: none;
-    box-shadow: var(--shadow);
-    border-color: var(--color-border);
-  }
-
-  .module-card-icon {
-    font-size: 2.5rem;
-    margin-bottom: 0.75rem;
-    line-height: 1;
-  }
-
-  .module-card-name {
-    font-size: clamp(1rem, 2.5vw, 1.15rem);
-    margin-bottom: 0.4rem;
+  .mic-name {
+    font-size: 1.25rem;
     font-weight: 700;
+    margin-bottom: 0.4rem;
+  }
+  .mic-desc {
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+    line-height: 1.65;
+    margin-bottom: 1rem;
+  }
+  .mic-count {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--mc);
+  }
+
+  /* 文章链接列表 */
+  .module-articles {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .article-link-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1rem 1.25rem;
+    background: var(--color-card-bg);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    text-decoration: none;
+    color: var(--color-text);
+    transition: all 0.25s ease;
+  }
+  .article-link-card:hover {
+    border-color: var(--tag-c, var(--color-primary));
+    box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    transform: translateX(4px);
+  }
+  .module-row.row-right .article-link-card:hover {
+    transform: translateX(-4px);
+  }
+  @media (max-width: 700px) {
+    .article-link-card:hover,
+    .module-row.row-right .article-link-card:hover {
+      transform: translateX(4px);
+    }
+  }
+  .alc-tag {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--tag-c, var(--color-primary));
+    background: color-mix(in srgb, var(--tag-c, var(--color-primary)) 10%, transparent);
+    padding: 0.1em 0.55em;
+    border-radius: 8px;
+    width: fit-content;
+  }
+  .alc-title {
+    font-size: 0.95rem;
+    font-weight: 600;
     line-height: 1.4;
   }
-
-  .module-card-desc {
-    font-size: 0.82rem;
+  .alc-desc {
+    font-size: 0.8rem;
     color: var(--color-text-secondary);
-    line-height: 1.6;
-    margin-bottom: 1rem;
+    line-height: 1.5;
     display: -webkit-box;
-    -webkit-line-clamp: 3;
+    -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-
-  .module-card-arrow {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--mod-color);
-    transition: transform 0.2s ease;
-  }
-
-  .module-card:hover .module-card-arrow {
-    transform: translateX(4px);
-  }
-
-  .module-card.empty .module-card-arrow {
+  .module-empty {
     color: var(--color-text-secondary);
+    font-size: 0.9rem;
+    padding: 1rem;
+  }
+
+  /* ====== 关于（融入页面） ====== */
+  .about-section {
+    padding: 4rem 1.5rem 5rem;
+    text-align: center;
+  }
+  .about-inner {
+    max-width: 560px;
+    margin: 0 auto;
+  }
+  .about-lead {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--color-text-secondary);
+    margin-bottom: 1rem;
+    letter-spacing: 0.06em;
+  }
+  .about-text {
+    font-size: 0.95rem;
+    color: var(--color-text-secondary);
+    line-height: 1.9;
+    margin-bottom: 1.5rem;
+  }
+  .about-links {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .about-link {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    text-decoration: none;
+    transition: opacity 0.2s;
+  }
+  .about-link:hover { opacity: 0.7; }
+  .about-sep {
+    color: var(--color-border);
+    font-size: 0.9rem;
+  }
+
+  /* ====== 她·光点：首页背景互动光点 ====== */
+  #heroCanvas {
+    cursor: default;
+  }
+  .lp-popup {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 320px;
+    max-width: calc(100vw - 24px);
+    padding: 0.85rem 1rem;
+    background: rgba(46, 38, 36, 0.94);
+    border: 1px solid rgba(199, 125, 141, 0.45);
+    border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+    color: #f3e3e3;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 5;
+  }
+  .lp-popup.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .lp-popup-name {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #e8a9b5;
+    margin-bottom: 0.3rem;
+  }
+  .lp-popup-info {
+    font-size: 0.82rem;
+    line-height: 1.6;
+    color: #d8c4c4;
   }
 </style>
 
 <script is:inline>
-  (function () {
-    var track = document.getElementById("carouselTrack");
-    var prevBtn = document.getElementById("carouselPrev");
-    var nextBtn = document.getElementById("carouselNext");
-    var dots = document.querySelectorAll("#carouselDots .carousel-dot");
+(function () {
+  var canvas = document.getElementById('heroCanvas');
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var W, H;
+  var time = 0;
 
-    if (!track || !prevBtn || !nextBtn || !dots.length) return;
+  function resize() {
+    W = canvas.width = canvas.offsetWidth;
+    H = canvas.height = canvas.offsetHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
 
-    var total = dots.length;
-    var current = 0;
-    var interval;
+  // ===== 她·光点：互动星座背景 =====
+  var people = [
+    { name: '秋瑾', info: '1907年就义 · 中国近代第一位为女性解放献出生命的革命者' },
+    { name: '张桂梅', info: '华坪女高校长 · 让2000多名贫困女孩走出大山' },
+    { name: '何香凝', info: '1924年组织中国第一次三八妇女节纪念活动' },
+    { name: '唐群英', info: '女子参政同盟会会长 · 为女性争取参政权' },
+    { name: '史良', info: '新中国首任司法部长 · 主持起草第一部《婚姻法》' },
+    { name: '邓颖超', info: '中国妇女运动卓越领导人 · 推动妇女权益保障' },
+    { name: '吕碧城', info: '《大公报》第一位女编辑 · 近代女子教育开拓者' },
+    { name: '林巧稚', info: '中国现代妇产科学奠基人 · 一生接生五万多名婴儿' },
+    { name: '申纪兰', info: '唯一连任十三届全国人大代表 · 推动“同工同酬”写入宪法' },
+    { name: '向警予', info: '中国共产党唯一的女创始人之一 · 1928年就义 · 年仅33岁' },
+    { name: '蔡畅', info: '中国妇女运动先驱 · 长期担任全国妇联主席' },
+    { name: '宋庆龄', info: '中华人民共和国名誉主席 · 一生致力于妇女儿童事业' },
+    { name: '赵一曼', info: '东北抗联女英雄 · 1936年就义 · “你的母亲是为国而牺牲的”' },
+    { name: '刘胡兰', info: '解放战争时期牺牲的小英雄 · 年仅15岁 · “生的伟大，死的光荣”' },
+    { name: '八女投江', info: '东北抗联八名女战士 · 弹尽粮绝后投江殉国 · 最小的仅13岁' },
+  ];
+  // 暖色光点配色（玫瑰 / 琥珀 / 深红），适配浅色 hero 背景
+  var colors = [
+    { r: 199, g: 125, b: 141 },
+    { r: 180, g: 58, b: 58 },
+    { r: 212, g: 163, b: 115 },
+    { r: 199, g: 100, b: 120 },
+    { r: 170, g: 70, b: 70 },
+  ];
 
-    function goTo(index) {
-      if (index < 0) index = total - 1;
-      if (index >= total) index = 0;
-      current = index;
-      track.style.transform = "translateX(-" + current * 100 + "%)";
-      dots.forEach(function (d, i) {
-        d.classList.toggle("active", i === current);
-      });
+  function Light(index) {
+    this.data = people[index % people.length];
+    this.x = 60 + Math.random() * (W - 120);
+    this.y = 60 + Math.random() * (H - 120);
+    this.radius = 4 + Math.random() * 4;
+    this.vx = (Math.random() - 0.5) * 0.4;
+    this.vy = (Math.random() - 0.5) * 0.4;
+    this.color = colors[index % colors.length];
+    this.alpha = 0.55 + Math.random() * 0.4;
+    this.pulse = Math.random() * Math.PI * 2;
+    this.pulseSpeed = 0.015 + Math.random() * 0.025;
+    this.hovered = false;
+  }
+  Light.prototype.update = function () {
+    this.x += this.vx; this.y += this.vy; this.pulse += this.pulseSpeed;
+    if (this.x < 0 || this.x > W) this.vx *= -1;
+    if (this.y < 0 || this.y > H) this.vy *= -1;
+    if (Math.random() < 0.005) {
+      this.vx += (Math.random() - 0.5) * 0.2;
+      this.vy += (Math.random() - 0.5) * 0.2;
+      var m = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+      if (m > 0.5) { this.vx = this.vx / m * 0.5; this.vy = this.vy / m * 0.5; }
     }
-
-    function next() { goTo(current + 1); }
-    function prev() { goTo(current - 1); }
-
-    function startAuto() {
-      stopAuto();
-      interval = setInterval(next, 4500);
+  };
+  Light.prototype.getRadius = function () {
+    var pulse = Math.sin(this.pulse) * 0.2 + 0.8;
+    return (this.hovered ? this.radius * 2 : this.radius) * pulse;
+  };
+  Light.prototype.draw = function (ctx) {
+    var r = this.getRadius(), c = this.color;
+    var g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r * 5);
+    g.addColorStop(0, 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + (this.hovered ? 0.18 : 0.07) + ')');
+    g.addColorStop(1, 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(this.x, this.y, r * 5, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = this.hovered ? 1 : this.alpha;
+    ctx.shadowColor = this.hovered ? 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',0.35)' : 'transparent';
+    ctx.shadowBlur = this.hovered ? 20 : 0;
+    ctx.fillStyle = 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',1)';
+    ctx.beginPath(); ctx.arc(this.x, this.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    if (this.hovered) {
+      ctx.fillStyle = '#b43a3a';
+      ctx.font = '13px "PingFang SC","Noto Sans SC",sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(this.data.name, this.x, this.y - r - 10);
     }
+  };
+  Light.prototype.contains = function (mx, my) {
+    var t = this.hovered ? this.radius * 3 : this.radius * 2;
+    var dx = this.x - mx, dy = this.y - my;
+    return dx * dx + dy * dy < t * t;
+  };
+  Light.prototype.setHover = function (h) { this.hovered = h; };
 
-    function stopAuto() {
-      if (interval) { clearInterval(interval); interval = null; }
-    }
+  var lights = [];
+  for (var li = 0; li < people.length; li++) lights.push(new Light(li));
 
-    nextBtn.addEventListener("click", function () { next(); startAuto(); });
-    prevBtn.addEventListener("click", function () { prev(); startAuto(); });
-
-    dots.forEach(function (dot) {
-      dot.addEventListener("click", function () {
-        var idx = parseInt(dot.getAttribute("data-index") || "0", 10);
-        goTo(idx);
-        startAuto();
-      });
-    });
-
-    // 悬停暂停
-    var carousel = document.getElementById("carousel");
-    if (carousel) {
-      carousel.addEventListener("mouseenter", stopAuto);
-      carousel.addEventListener("mouseleave", startAuto);
-    }
-
-    // 触摸滑动
-    var touchStartX = 0;
-    var touchEndX = 0;
-    track.addEventListener("touchstart", function (e) {
-      touchStartX = e.touches[0].clientX;
-    });
-    track.addEventListener("touchend", function (e) {
-      touchEndX = e.changedTouches[0].clientX;
-      var diff = touchStartX - touchEndX;
-      if (Math.abs(diff) > 40) {
-        if (diff > 0) next();
-        else prev();
-        startAuto();
+  function drawConnections(ctx) {
+    for (var i = 0; i < lights.length; i++) {
+      for (var j = i + 1; j < lights.length; j++) {
+        var dx = lights[i].x - lights[j].x, dy = lights[i].y - lights[j].y;
+        var d = Math.sqrt(dx * dx + dy * dy);
+        if (d < 120) {
+          ctx.beginPath();
+          ctx.moveTo(lights[i].x, lights[i].y);
+          ctx.lineTo(lights[j].x, lights[j].y);
+          ctx.strokeStyle = 'rgba(199,125,141,' + (0.06 * (1 - d / 120)) + ')';
+          ctx.lineWidth = 0.6; ctx.stroke();
+        }
       }
-    });
+    }
+  }
+  function animate() {
+    ctx.clearRect(0, 0, W, H);
+    drawConnections(ctx);
+    for (var k = 0; k < lights.length; k++) { lights[k].update(); lights[k].draw(ctx); }
+    requestAnimationFrame(animate);
+  }
+  animate();
 
-    startAuto();
-  })();
+  // 悬停 / 轻触显示人物信息
+  var lpPopup = document.getElementById('lpPopup');
+  var lpName = document.getElementById('lpPopupName');
+  var lpInfo = document.getElementById('lpPopupInfo');
+  function updateHover(mx, my) {
+    var found = false;
+    for (var i = 0; i < lights.length; i++) {
+      var L = lights[i], hover = L.contains(mx, my);
+      L.setHover(hover);
+      if (hover) {
+        found = true; canvas.style.cursor = 'pointer';
+        lpName.textContent = L.data.name; lpInfo.textContent = L.data.info;
+        lpPopup.classList.add('visible');
+        var pw = 320, ph = 100;
+        var left = L.x - pw / 2, top = L.y + L.getRadius() + 20;
+        if (left < 10) left = 10;
+        if (left + pw > W - 10) left = W - pw - 10;
+        if (top + ph > H - 10) top = L.y - ph - 20;
+        if (top < 10) top = 10;
+        lpPopup.style.left = left + 'px'; lpPopup.style.top = top + 'px';
+      }
+    }
+    if (!found) { canvas.style.cursor = 'default'; lpPopup.classList.remove('visible'); }
+  }
+  canvas.addEventListener('mousemove', function (e) {
+    var rect = canvas.getBoundingClientRect();
+    updateHover(e.clientX - rect.left, e.clientY - rect.top);
+  });
+  canvas.addEventListener('mouseleave', function () {
+    for (var i = 0; i < lights.length; i++) lights[i].setHover(false);
+    lpPopup.classList.remove('visible'); canvas.style.cursor = 'default';
+  });
+  function touchH(e) {
+    var rect = canvas.getBoundingClientRect(), t = e.touches[0];
+    if (!t) return;
+    updateHover(t.clientX - rect.left, t.clientY - rect.top);
+  }
+  canvas.addEventListener('touchstart', touchH, { passive: true });
+  canvas.addEventListener('touchmove', touchH, { passive: true });
+
+  // 平滑滚动
+  var btn = document.getElementById('learnMoreBtn');
+  if (btn) {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      var target = document.getElementById('statement');
+      if (target) target.scrollIntoView({ behavior: 'smooth' });
+    });
+  }
+  var hint = document.getElementById('scrollHint');
+  if (hint) {
+    hint.addEventListener('click', function () {
+      var target = document.getElementById('statement');
+      if (target) target.scrollIntoView({ behavior: 'smooth' });
+    });
+    hint.style.cursor = 'pointer';
+  }
+})();
 </script>
