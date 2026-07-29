@@ -12,7 +12,7 @@ const readingTime = Math.max(1, Math.ceil(data.description.split(/\s+/).length /
 ---
 
 <article class="blog-card">
-  <a href={`/blog/${post.id}/`} class="card-link">
+  <a href={`/blog/${post.slug}/`} class="card-link">
     <div class="card-body">
       <h2 class="card-title">{data.title}</h2>
       <p class="card-desc">{data.description || ""}</p>

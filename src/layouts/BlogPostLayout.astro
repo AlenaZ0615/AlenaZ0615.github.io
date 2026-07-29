@@ -35,7 +35,7 @@ const wordCount = cjkChars + enWords;
 
 const readingTime = Math.max(1, Math.ceil(wordCount / 300));
 const siteUrl = (Astro.site ? String(Astro.site) : "https://herstory.space").replace(/\/$/, "");
-const canonicalURL = `/blog/${entry.id}/`;
+const canonicalURL = `/blog/${entry.slug}/`;
 const ogImage = entry.data.heroImage || "/og-default.png";
 const ogImageAbs = ogImage.startsWith("http") ? ogImage : `${siteUrl}${ogImage}`;
 const pageUrl = `${siteUrl}${canonicalURL}`;
@@ -47,10 +47,10 @@ const jsonLd = {
   "image": ogImageAbs,
   "datePublished": entry.data.pubDate.toISOString(),
   "dateModified": entry.data.pubDate.toISOString(),
-  "author": { "@type": "Organization", "name": "HerStory · 她的故事" },
+  "author": { "@type": "Organization", "name": "看见她" },
   "publisher": {
     "@type": "Organization",
-    "name": "HerStory · 她的故事",
+    "name": "看见她",
     "logo": { "@type": "ImageObject", "url": `${siteUrl}/og-default.png` },
   },
   "mainEntityOfPage": { "@type": "WebPage", "@id": pageUrl },
@@ -58,7 +58,7 @@ const jsonLd = {
 
 // 获取当前文章所属的模块
 const allPosts = await getCollection("blog", ({ data }) => !data.draft);
-const entryPath = entry.id;                          // e.g. "awakening/翻转世界/世界设定.md"
+const entryPath = entry.slug;                        // e.g. "awakening/翻转世界/世界设定"
 const entryModuleDir = entryPath.split("/")[0];      // e.g. "awakening"
 
 // 找到模块显示名（如 "awakening" → "她·觉醒"）
@@ -66,7 +66,7 @@ const moduleInfo = modules.find((m) => m.slug === entryModuleDir);
 const moduleName = moduleInfo?.name || entryModuleDir;
 
 // 获取该模块目录下的所有文章
-const modulePosts = allPosts.filter((p) => p.id.startsWith(entryModuleDir + "/"));
+const modulePosts = allPosts.filter((p) => p.slug.startsWith(entryModuleDir + "/"));
 
 // 按子栏目（文件夹）分组
 function getArticleCategory(id: string): string {
@@ -75,7 +75,7 @@ function getArticleCategory(id: string): string {
 }
 const categoryMap = new Map<string, typeof allPosts>();
 for (const p of modulePosts) {
-  const cat = getArticleCategory(p.id);
+  const cat = getArticleCategory(p.slug);
   if (!categoryMap.has(cat)) categoryMap.set(cat, []);
   categoryMap.get(cat)!.push(p);
 }
@@ -102,7 +102,7 @@ const currentCategory = getArticleCategory(entryPath);
 const categoryPosts = allPosts
   .filter((p) => {
     const cat = p.data.category || (p.data.tags[0] || "");
-    return cat === currentCategory && p.id !== entry.id;
+    return cat === currentCategory && p.slug !== entry.slug;
   })
   .sort((a, b) => (a.data.order ?? 999) - (b.data.order ?? 999));
 
@@ -114,11 +114,11 @@ const nextPost = categoryPosts.filter(p => (p.data.order ?? 999) > currentOrder)
 // 相关阅读：基于标签重叠度跨栏目推荐，优先不同模块以增加多样性
 const currentTags = entry.data.tags || [];
 const relatedPosts = allPosts
-  .filter((p) => p.id !== entry.id && currentTags.length > 0)
+  .filter((p) => p.slug !== entry.slug && currentTags.length > 0)
   .map((p) => {
     const tags = p.data.tags || [];
     const overlap = tags.filter((t) => currentTags.includes(t)).length;
-    return { post: p, overlap, sameModule: p.id.startsWith(entryModuleDir + "/") };
+    return { post: p, overlap, sameModule: p.slug.startsWith(entryModuleDir + "/") };
   })
   .filter((x) => x.overlap > 0)
   .sort((a, b) => {
@@ -147,7 +147,7 @@ const relatedPosts = allPosts
     {
       modulePosts.length > 0 && (
         <aside class="article-sidebar-left">
-          <TopicSidebar posts={modulePosts} currentTag={moduleName} currentSlug={entry.id} moduleName={moduleName} categoryGroups={categoryGroups} />
+          <TopicSidebar posts={modulePosts} currentTag={moduleName} currentSlug={entry.slug} moduleName={moduleName} categoryGroups={categoryGroups} />
         </aside>
       )
     }
@@ -211,19 +211,17 @@ const relatedPosts = allPosts
           categoryPosts.length > 0 && (
             <nav class="prev-next-nav">
               {prevPost ? (
-                <a href={`/blog/${prevPost.id}/`} class="prev-next-link prev-next-link--prev">
+                <a href={`/blog/${prevPost.slug}/`} class="prev-next-link prev-next-link--prev">
                   <span class="pn-dir">← 上一篇</span>
                   <span class="pn-title">{prevPost.data.title}</span>
-                  <span class="pn-cat">{currentCategory}</span>
                 </a>
               ) : (
                 <div class="prev-next-link prev-next-link--placeholder"></div>
               )}
               {nextPost ? (
-                <a href={`/blog/${nextPost.id}/`} class="prev-next-link prev-next-link--next">
+                <a href={`/blog/${nextPost.slug}/`} class="prev-next-link prev-next-link--next">
                   <span class="pn-dir">下一篇 →</span>
                   <span class="pn-title">{nextPost.data.title}</span>
-                  <span class="pn-cat">{currentCategory}</span>
                 </a>
               ) : (
                 <div class="prev-next-end">
@@ -242,20 +240,27 @@ const relatedPosts = allPosts
           relatedPosts.length > 0 && (
             <section class="related-reading">
               <h2 class="related-title">相关阅读</h2>
-              <div class="related-grid">
-                {relatedPosts.map((p) => (
-                  <a href={`/blog/${p.id}/`} class="related-card">
-                    <span class="related-cat">{p.data.tags[0] || "推荐"}</span>
-                    <span class="related-name">{p.data.title}</span>
-                  </a>
-                ))}
-              </div>
+              <ul class="related-list">
+                {relatedPosts.map((p) => {
+                  const topic = getArticleCategory(p.slug);
+                  const topicLabel = topic === "__default__" ? moduleName : topic;
+                  return (
+                    <li>
+                      <a href={`/blog/${p.slug}/`} class="related-link">
+                        <span class="related-topic">{topicLabel}：</span>{p.data.title}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
           )
         }
 
         <div class="post-share">
-          <span>分享：</span>
+          <span class="share-label">分享：</span>
+          <button type="button" class="share-btn" id="shareCopy">复制链接</button>
+          <button type="button" class="share-btn" id="shareNative">系统分享</button>
           <a href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(siteUrl + canonicalURL)}&text=${encodeURIComponent(entry.data.title)}`} target="_blank" rel="noopener noreferrer" class="share-link">Twitter</a>
           <a href={`https://service.weibo.com/share/share.php?url=${encodeURIComponent(siteUrl + canonicalURL)}&title=${encodeURIComponent(entry.data.title)}`} target="_blank" rel="noopener noreferrer" class="share-link">微博</a>
         </div>
@@ -308,10 +313,13 @@ const relatedPosts = allPosts
 
   /* 电脑端（>1024px）：main 全宽，让左右侧边栏贴边 */
   @media (min-width: 1024px) {
-    html:has(.article-wrapper) main {
+    html:has(.article-wrapper) main,
+    main.wide {
       max-width: 100%;
       padding-left: 0;
       padding-right: 0;
+      /* 必须覆盖 BaseLayout 的 overflow:hidden，否则侧边栏 sticky 会相对 main 失效、随正文一起滚动 */
+      overflow: visible !important;
     }
   }
 </style>
@@ -319,24 +327,30 @@ const relatedPosts = allPosts
 <style>
   /* ====== 文章外层容器（三栏） ====== */
   .article-wrapper {
+    /* 随视口自适应，避免写死 px：侧栏与正文宽度都按屏幕平滑缩放 */
+    --side-w: clamp(180px, 15vw, 240px);
+    --read-w: clamp(680px, 60vw, 1152px);
     display: flex;
     gap: 0;
     align-items: flex-start;
     justify-content: center;
-    height: calc(100vh - 90px);
+    min-height: calc(100vh - 90px);
   }
 
   /* 电脑端 */
   @media (min-width: 1024px) {
     .article-wrapper {
-      padding: 0 0.5rem;
+      /* 顶部留白 = Header 高度(约60px) + 16px，使左右目录栏初始离顶 ≈76px，
+         与其 sticky top 对齐，从而加载即固定、滚动时零位移（不会整体上移） */
+      /* 左右留出侧栏宽度，给 fixed 侧栏让位，正文在中间区域居中 */
+      padding: 1rem var(--side-w) 1.5rem;
     }
   }
 
   /* 移动端：block 布局，隐藏侧边栏 */
   @media (max-width: 1023px) {
     :global(body) {
-      overflow-x: hidden;
+      overflow-x: clip;
     }
     .article-sidebar-left {
       display: none;
@@ -363,12 +377,12 @@ const relatedPosts = allPosts
   @media (min-width: 1024px) {
     .article-sidebar-left {
       display: block;
-      flex: 0 0 260px;
-      width: 260px;
-      margin-right: auto;
-      position: sticky;
-      top: 80px;
-      height: calc(100vh - 90px);
+      flex: 0 0 var(--side-w);
+      width: var(--side-w);
+      left: 0.5rem;
+      position: fixed;
+      top: calc(61px + 1rem); /* Header(61px) + 16px 间距，固定后不随滚动移动 */ /* 精确对齐 Header(61px)+wrapper 顶部内边距(16px)，加载即固定、零位移 */ /* 与 wrapper padding-top 对齐：Header(≈60px)+16px，使目录栏加载即固定不随文档上移 */
+      height: calc(100vh - 61px - 2rem); /* top:76px + 底部16px 间距 */
       overflow-y: auto;
       padding-right: 1rem;
       scrollbar-width: thin;
@@ -383,12 +397,12 @@ const relatedPosts = allPosts
   @media (min-width: 1024px) {
     .article-sidebar-right {
       display: block;
-      flex: 0 0 260px;
-      width: 260px;
-      margin-left: auto;
-      position: sticky;
-      top: 80px;
-      height: calc(100vh - 90px);
+      flex: 0 0 var(--side-w);
+      width: var(--side-w);
+      right: 0.5rem;
+      position: fixed;
+      top: calc(61px + 1rem); /* Header(61px) + 16px 间距，固定后不随滚动移动 */ /* 精确对齐 Header(61px)+wrapper 顶部内边距(16px)，加载即固定、零位移 */ /* 与 wrapper padding-top 对齐：Header(≈60px)+16px，使目录栏加载即固定不随文档上移 */
+      height: calc(100vh - 61px - 2rem); /* top:76px + 底部16px 间距 */
       overflow-y: auto;
       padding-left: 1rem;
       scrollbar-width: thin;
@@ -398,12 +412,11 @@ const relatedPosts = allPosts
 
   /* ====== 文章主体 ====== */
   .article-main {
-    flex: 1 1 0;
+    flex: 0 1 auto;
+    margin: 0 auto;
     min-width: 0;
-    max-width: 900px;
-    height: calc(100vh - 90px);
-    overflow-y: auto;
-    padding: 2rem 3rem;
+    max-width: var(--read-w);
+    padding: 2rem clamp(1rem, 2.5vw, 2.5rem);
     scrollbar-width: thin;
     scrollbar-color: var(--color-border) transparent;
   }
@@ -428,12 +441,12 @@ const relatedPosts = allPosts
   @media (min-width: 1024px) {
     .article-sidebar-right {
       display: block;
-      flex: 0 0 260px;
-      width: 260px;
-      margin-left: auto;
-      position: sticky;
-      top: 80px; /* Header 高度 + 间距 */
-      height: calc(100vh - 90px);
+      flex: 0 0 var(--side-w);
+      width: var(--side-w);
+      right: 0.5rem;
+      position: fixed;
+      top: calc(61px + 1rem); /* Header(61px) + 16px 间距，固定后不随滚动移动 */ /* 精确对齐 Header(61px)+wrapper 顶部内边距(16px)，加载即固定、零位移 */ /* 与 wrapper padding-top 对齐：Header(≈60px)+16px，使目录栏加载即固定不随文档上移 */ /* Header 高度 + 间距 */
+      height: calc(100vh - 61px - 2rem); /* top:76px + 底部16px 间距 */
       overflow-y: auto;
       padding-left: 1rem;
       scrollbar-width: thin;
@@ -949,23 +962,26 @@ const relatedPosts = allPosts
   .prev-next-link {
     display: flex;
     flex-direction: column;
-    padding: 1rem 1.25rem;
-    border-radius: 10px;
-    border: 1px solid var(--color-border);
-    background: var(--color-card-bg);
+    align-self: start;
+    max-width: 48%;
+    padding: 0.3rem 0;
+    border-radius: 0;
+    border: none;
+    background: transparent;
     text-decoration: none;
-    transition: all 0.2s ease;
-    gap: 0.25rem;
+    transition: color 0.2s ease;
+    gap: 0.2rem;
   }
-  .prev-next-link:hover {
-    border-color: var(--color-primary);
-    box-shadow: 0 2px 16px rgba(var(--color-primary), 0.08);
+  .prev-next-link:hover .pn-title {
+    color: var(--color-primary);
+    text-decoration: underline;
   }
   .prev-next-link--placeholder {
     visibility: hidden;
   }
   .prev-next-link--next {
     text-align: right;
+    justify-self: end;
   }
   .pn-dir {
     font-size: 0.78rem;
@@ -982,15 +998,6 @@ const relatedPosts = allPosts
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-  .prev-next-link:hover .pn-title {
-    color: var(--color-primary);
-  }
-  .pn-cat {
-    font-size: 0.72rem;
-    color: var(--color-text-secondary);
-    margin-top: 0.1rem;
-    opacity: 0.6;
   }
 
   /* ====== 读完引导 ====== */
@@ -1145,42 +1152,34 @@ const relatedPosts = allPosts
     margin-bottom: 0.9rem;
     color: var(--color-text);
   }
-  .related-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-  }
-  @media (min-width: 600px) {
-    .related-grid { grid-template-columns: 1fr 1fr; }
-  }
-  .related-card {
+  .related-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    padding: 0.85rem 1rem;
-    border: 1px solid var(--color-border);
-    border-radius: 10px;
-    background: var(--color-card-bg);
+    gap: 0.35rem;
+  }
+  .related-link {
+    font-size: 0.88rem;
+    color: var(--color-text-secondary);
     text-decoration: none;
-    transition: all 0.2s ease;
+    line-height: 1.5;
+    border-bottom: 1px solid transparent;
+    transition: color 0.15s ease, border-color 0.15s ease;
   }
-  .related-card:hover {
-    border-color: var(--color-primary);
-    box-shadow: var(--shadow);
-  }
-  .related-cat {
-    font-size: 0.72rem;
-    color: var(--color-primary);
+  .related-topic {
+    color: var(--color-text-tertiary, var(--color-text-secondary));
     font-weight: 600;
+    opacity: 0.7;
   }
-  .related-name {
-    font-size: 0.9rem;
-    color: var(--color-text);
-    line-height: 1.4;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+  .related-link:hover {
+    color: var(--color-primary);
+    border-bottom-color: var(--color-primary);
+  }
+  .related-link:hover .related-topic {
+    color: var(--color-primary);
+    opacity: 1;
   }
 
   /* ====== 代码块 / 引用块 一键复制 ====== */
@@ -1208,6 +1207,67 @@ const relatedPosts = allPosts
   .copy-btn.copied {
     color: var(--color-primary);
     border-color: var(--color-primary);
+  }
+
+  /* ====== 分享按钮 ====== */
+  .post-share {
+    margin-top: 1.5rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .share-label {
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+  }
+  .share-btn {
+    font-size: 0.82rem;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-card-bg);
+    color: var(--color-text);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .share-btn:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+  .share-link {
+    font-size: 0.82rem;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    transition: all 0.15s ease;
+  }
+  .share-link:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+
+  /* ====== Toast 提示 ====== */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 2rem;
+    transform: translateX(-50%) translateY(1rem);
+    background: var(--color-primary);
+    color: #fff;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 2000;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
   }
 </style>
 
@@ -1249,6 +1309,44 @@ const relatedPosts = allPosts
 <script is:inline>
   (function () {
     var content = document.querySelector(".post-content");
+
+    // ── 公用：复制文本 / Toast ──
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(function () { fallbackCopy(text, function () {}); });
+      } else {
+        fallbackCopy(text, function () {});
+      }
+    }
+    function showToast(msg) {
+      var t = document.getElementById("toast");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "toast";
+        t.className = "toast";
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(function () { t.classList.remove("show"); }, 1800);
+    }
+
+    // ── 0.5 分享：复制链接 + 系统分享 ──
+    var shareCopy = document.getElementById("shareCopy");
+    if (shareCopy) shareCopy.addEventListener("click", function () {
+      copyText(location.href);
+      showToast("已复制文章链接");
+    });
+    var shareNative = document.getElementById("shareNative");
+    if (shareNative) shareNative.addEventListener("click", function () {
+      if (navigator.share) {
+        navigator.share({ title: document.title, url: location.href }).catch(function () {});
+      } else {
+        copyText(location.href);
+        showToast("已复制文章链接");
+      }
+    });
 
     // ── 1. 目录滚动高亮（scroll-spy）──
     var tocLinks = Array.prototype.slice.call(document.querySelectorAll(".toc-link"));

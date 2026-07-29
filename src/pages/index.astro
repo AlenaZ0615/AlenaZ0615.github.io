@@ -22,7 +22,7 @@ function getModulePosts(mod: ModuleInfo) {
 }
 ---
 
-<BaseLayout title="首页" description="看见她 — 关注中国女性权益发展、记录权益进步、科普法律知识" wide>
+<BaseLayout title="首页" description="看见她 — 记录中国女性的历史、权利与力量" wide>
 
   <!-- ========== 第一屏：品牌定位（全屏 + 动态背景） ========== -->
   <section class="hero-full" id="hero">
@@ -73,7 +73,7 @@ function getModulePosts(mod: ModuleInfo) {
           </a>
           <div class="module-articles">
             {posts.length > 0 ? posts.map((post) => (
-              <a href={`/blog/${post.id}/`} class="article-link-card">
+              <a href={`/blog/${post.slug}/`} class="article-link-card">
                 <span class="alc-tag" style={`--tag-c: ${mod.color}`}>{post.data.tags[0]}</span>
                 <span class="alc-title">{post.data.title}</span>
                 <span class="alc-desc">{post.data.description}</span>
@@ -108,8 +108,8 @@ function getModulePosts(mod: ModuleInfo) {
   .hero-full {
     position: relative;
     width: 100%;
-    height: 100vh;
-    min-height: 600px;
+    min-height: 100vh;
+    min-height: 100svh;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -470,6 +470,110 @@ function getModulePosts(mod: ModuleInfo) {
     line-height: 1.6;
     color: #d8c4c4;
   }
+
+  /* ====== 手机端适配（≤640px） ====== */
+  @media (max-width: 640px) {
+    /* Hero：收紧留白，按钮竖排占满 */
+    .hero-full {
+      padding: 4.5rem 0 3rem;
+    }
+    .hero-content {
+      padding: 0 1.25rem;
+    }
+    .hero-brand {
+      letter-spacing: 0.08em;
+      margin-bottom: 0.75rem;
+    }
+    .hero-tagline {
+      margin-bottom: 1rem;
+    }
+    .hero-quote {
+      font-size: 0.82rem;
+      margin-bottom: 1.8rem;
+      padding: 0 0.25rem;
+    }
+    .hero-actions {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.7rem;
+      padding: 0 0.5rem;
+    }
+    .hero-btn {
+      justify-content: center;
+      width: 100%;
+      padding: 0.8rem 1.5rem;
+    }
+    .hero-scroll-hint {
+      bottom: 1.25rem;
+    }
+
+    /* 一句话说明：减小上下留白 */
+    .statement {
+      padding: 3rem 1.25rem;
+    }
+
+    /* 模块区：间距收敛，卡片更紧凑 */
+    .modules-section {
+      padding: 1.5rem 1.25rem 3rem;
+    }
+    .modules-heading {
+      margin-bottom: 2rem;
+    }
+    .module-row {
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .module-info-card {
+      padding: 1.4rem 1.2rem;
+    }
+    .mic-icon {
+      font-size: 1.9rem;
+      margin-bottom: 0.5rem;
+    }
+    .article-link-card {
+      padding: 0.85rem 1rem;
+    }
+    .alc-title {
+      font-size: 0.95rem;
+    }
+    .alc-desc {
+      -webkit-line-clamp: 2;
+    }
+
+    /* 关于：留白收敛 */
+    .about-section {
+      padding: 3rem 1.25rem 4rem;
+    }
+    .about-text {
+      font-size: 0.92rem;
+    }
+  }
+
+  /* 超小屏（≤380px）进一步收缩品牌字号 */
+  @media (max-width: 380px) {
+    .hero-brand {
+      font-size: 2.4rem;
+      letter-spacing: 0.05em;
+    }
+  }
+
+  /* 触摸设备：取消悬停位移/阴影，避免“粘住”的 hover 态 */
+  @media (hover: none) {
+    .hero-btn-primary:hover,
+    .module-info-card:hover,
+    .article-link-card:hover,
+    .module-row.row-right .article-link-card:hover {
+      transform: none;
+    }
+    .module-info-card:hover {
+      box-shadow: none;
+    }
+    .article-link-card:hover {
+      box-shadow: none;
+    }
+  }
+
+
 </style>
 
 <script is:inline>
@@ -479,10 +583,19 @@ function getModulePosts(mod: ModuleInfo) {
   var ctx = canvas.getContext('2d');
   var W, H;
   var time = 0;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function drawStatic() {
+    if (typeof lights === 'undefined' || !lights.length) return;
+    ctx.clearRect(0, 0, W, H);
+    drawConnections(ctx);
+    for (var k = 0; k < lights.length; k++) lights[k].draw(ctx);
+  }
 
   function resize() {
     W = canvas.width = canvas.offsetWidth;
     H = canvas.height = canvas.offsetHeight;
+    if (reduceMotion) drawStatic();
   }
   resize();
   window.addEventListener('resize', resize);
@@ -593,7 +706,12 @@ function getModulePosts(mod: ModuleInfo) {
     for (var k = 0; k < lights.length; k++) { lights[k].update(); lights[k].draw(ctx); }
     requestAnimationFrame(animate);
   }
-  animate();
+  if (reduceMotion) {
+    drawStatic();
+  } else {
+    animate();
+  }
+
 
   // 悬停 / 轻触显示人物信息
   var lpPopup = document.getElementById('lpPopup');

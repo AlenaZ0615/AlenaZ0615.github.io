@@ -24,13 +24,13 @@ class InkStory extends HTMLElement {
 
       if (storyData) {
         // 使用预编译的 JSON：只需轻量运行时（约 128KB，不含编译器）
-        const ink = await import("/js/ink-runtime.mjs");
+        const ink = await import("/js/ink-runtime.js");
         this.story = new ink.Story(storyData);
       } else {
         // 回退：运行时编译 .ink 文件
         const res = await fetch(src);
         const srcText = await res.text();
-        const ink = await import("/js/ink-full.mjs");
+        const ink = await import("/js/ink-full.js");
         const compiler = new ink.Compiler(srcText);
         this.story = compiler.Compile();
       }

@@ -80,7 +80,7 @@ const recentPosts = allPosts
               <time class="recent-date" datetime={post.data.pubDate.toISOString()}>
                 {post.data.pubDate.toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" })}
               </time>
-              <a href={`/blog/${post.id}/`} class="recent-link">{post.data.title}</a>
+              <a href={`/blog/${post.slug}/`} class="recent-link">{post.data.title}</a>
               <span class="recent-tags">
                 {post.data.tags.map((t: string) => (
                   <a href={`/tags/${t}/`} class="recent-mini-tag">{t}</a>

@@ -38,7 +38,7 @@ function trimTitle(title: string): string {
 }
 
 function makePostEntry(p: CollectionEntry<"blog">): { id: string; title: string } {
-  return { id: p.id, title: trimTitle(p.data.title) };
+  return { id: p.slug, title: trimTitle(p.data.title) };
 }
 
 function buildTree(postList: typeof posts, depth: number, levelOrder: string[][], basePathLen?: number): TreeNode[] {
@@ -49,7 +49,7 @@ function buildTree(postList: typeof posts, depth: number, levelOrder: string[][]
     if (group && group.length > depth) {
       key = group[depth];                        // 优先用 frontmatter 的 group
     } else if (basePathLen !== undefined) {
-      const parts = p.id.split("/");             // 从文件路径推导
+      const parts = p.slug.split("/");             // 从文件路径推导
       const dirs = parts.slice(basePathLen, -1); // 去掉模块/分类前缀和文件名
       key = dirs.length > depth ? dirs[depth] : "";
     } else {
@@ -68,7 +68,7 @@ function buildTree(postList: typeof posts, depth: number, levelOrder: string[][]
     const directItems = items.filter(p => {
       if (basePathLen !== undefined) {
         // 按路径推导的层级：文章在 dirs.length <= depth+1 时属于当前层
-        const parts = p.id.split("/");
+        const parts = p.slug.split("/");
         const dirs = parts.slice(basePathLen, -1);
         return dirs.length <= depth + 1;
       }
@@ -77,7 +77,7 @@ function buildTree(postList: typeof posts, depth: number, levelOrder: string[][]
     });
     const deeperItems = items.filter(p => {
       if (basePathLen !== undefined) {
-        const parts = p.id.split("/");
+        const parts = p.slug.split("/");
         const dirs = parts.slice(basePathLen, -1);
         return dirs.length > depth + 1;
       }
@@ -152,7 +152,7 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
               const isCurrentCat = group.name === getArticleCategory(currentSlug || "");
 
               // 检查该子栏目是否有子目录结构（即使没有 nav-order 配置）
-              const hasSubdirs = group.posts.some(p => p.id.split("/").length > 3);
+              const hasSubdirs = group.posts.some(p => p.slug.split("/").length > 3);
 
               return (
                 <details open={isCurrentCat} class="sg-group">
@@ -171,7 +171,7 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
                           let pathMaxDepth = 0;
                           if (hasSubdirs) {
                             for (const p of group.posts) {
-                              const dirs = p.id.split("/").slice(2, -1);
+                              const dirs = p.slug.split("/").slice(2, -1);
                               pathMaxDepth = Math.max(pathMaxDepth, dirs.length);
                             }
                           }
@@ -184,10 +184,10 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
                     ) : (
                       <ul class="sidebar-list">
                         {group.posts.map((post) => {
-                          const isActive = post.id === currentSlug;
+                          const isActive = post.slug === currentSlug;
                           return (
                             <li class={`sidebar-item ${isActive ? "active" : ""}`}>
-                              <a href={`/blog/${post.id}/`} class="sidebar-link">{post.data.title}</a>
+                              <a href={`/blog/${post.slug}/`} class="sidebar-link">{post.data.title}</a>
                             </li>
                           );
                         })}
@@ -210,10 +210,10 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
                 <div class="sl-leaf-title">其他</div>
                 <ul class="sl-list">
                   {ungroupedMulti.map((post) => {
-                    const isActive = post.id === currentSlug;
+                    const isActive = post.slug === currentSlug;
                     return (
                       <li class={`sl-item ${isActive ? "active" : ""}`}>
-                        <a href={`/blog/${post.id}/`} class="sl-link">{trimTitle(post.data.title)}</a>
+                        <a href={`/blog/${post.slug}/`} class="sl-link">{trimTitle(post.data.title)}</a>
                       </li>
                     );
                   })}
@@ -229,10 +229,10 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
                 <div class="sidebar-group-title">{group.name}</div>
                 <ul class="sidebar-list">
                   {group.posts.map((post) => {
-                    const isActive = post.id === currentSlug;
+                    const isActive = post.slug === currentSlug;
                     return (
                       <li class={`sidebar-item ${isActive ? "active" : ""}`}>
-                        <a href={`/blog/${post.id}/`} class="sidebar-link">{post.data.title}</a>
+                        <a href={`/blog/${post.slug}/`} class="sidebar-link">{post.data.title}</a>
                       </li>
                     );
                   })}
@@ -244,10 +244,10 @@ const hasUngroupedMulti = hasMultiLevel && ungroupedMulti.length > 0;
                 {hasSimpleGroups && <div class="sidebar-group-title">其他</div>}
                 <ul class="sidebar-list">
                   {ungroupedPosts.map((post) => {
-                    const isActive = post.id === currentSlug;
+                    const isActive = post.slug === currentSlug;
                     return (
                       <li class={`sidebar-item ${isActive ? "active" : ""}`}>
-                        <a href={`/blog/${post.id}/`} class="sidebar-link">{post.data.title}</a>
+                        <a href={`/blog/${post.slug}/`} class="sidebar-link">{post.data.title}</a>
                       </li>
                     );
                   })}

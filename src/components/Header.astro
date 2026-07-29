@@ -9,7 +9,7 @@ const currentPath = Astro.url?.pathname || "";
   <nav class="nav">
     <a href="/" class="logo">
       <span class="logo-icon">♀</span>
-      <span class="logo-text">HerStory</span>
+      <span class="logo-text">看见她</span>
     </a>
 
     <!-- 桌面端导航：6 模块下拉 + 其他链接 -->
@@ -156,8 +156,10 @@ const currentPath = Astro.url?.pathname || "";
 
   /* ====== Header ====== */
   .site-header {
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
+    right: 0;
     z-index: 100;
     background-color: color-mix(in srgb, var(--color-bg) 90%, transparent);
     backdrop-filter: blur(14px);

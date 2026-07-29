@@ -1,6 +1,7 @@
 ---
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import { analytics } from "../config";
 
 export interface Props {
   title: string;
@@ -12,7 +13,7 @@ export interface Props {
 
 const {
   title,
-  description = "HerStory · 她的故事 — 关注女性历史、权利、艺术与生理健康的科普平台",
+  description = "看见她 — 记录中国女性的历史、权利与力量",
   ogImage = "/og-default.png",
   canonicalURL,
   wide = false,
@@ -28,7 +29,7 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
-    <title>{title} | HerStory · 她的故事</title>
+    <title>{title} | 看见她</title>
 
     {/*
       在 CSS 应用前注入用户偏好，避免主题/字号闪烁（FOUC）。
@@ -49,24 +50,26 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
     </script>
 
     <!-- Open Graph -->
-    <meta property="og:title" content={`${title} | HerStory · 她的故事`} />
+    <meta property="og:title" content={`${title} | 看见她`} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={pageUrl} />
     <meta property="og:image" content={`${siteUrl}${ogImage}`} />
-    <meta property="og:site_name" content="HerStory · 她的故事" />
+    <meta property="og:site_name" content="看见她" />
     <meta property="og:locale" content="zh_CN" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={`${title} | HerStory · 她的故事`} />
+    <meta name="twitter:title" content={`${title} | 看见她`} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={`${siteUrl}${ogImage}`} />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="alternate" type="application/rss+xml" title="HerStory RSS" href="/rss.xml" />
+    <link rel="alternate" type="application/rss+xml" title="看见她 RSS" href="/rss.xml" />
     <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap-index.xml" />
     <link rel="canonical" href={pageUrl} />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#c77d8d" />
     <meta name="generator" content={Astro.generator} />
     {/*
       按需懒加载：仅当页面真的出现这些自定义元素时才加载对应脚本。
@@ -122,18 +125,40 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
         }
       })();
     </script>
+  {/* ── 隐私友好分析：默认关闭，config.ts 中开启 ── */}
+  {
+    analytics.umami.enabled && (
+      <script is:inline src={analytics.umami.src} data-website-id={analytics.umami.id} async></script>
+    )
+  }
+  {
+    analytics.plausible.enabled && (
+      <script is:inline src={analytics.plausible.src} data-domain={analytics.plausible.domain} defer></script>
+    )
+  }
+
   </head>
   <body>
+    <a href="#main-content" class="skip-link">跳到正文</a>
     <Header />
-    <main class:list={[{ wide }]}>
+    <main id="main-content" class:list={[{ wide }]}>
       <slot />
     </main>
     <Footer />
+
+    <script is:inline>
+      // 仅在生产构建注册 SW；开发时跳过，避免 SW 强缓存 CSS 导致本地改动看不到
+      if (import.meta.env.PROD && "serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/sw.js").catch(function () {});
+        });
+      }
+    </script>
   </body>
 </html>
 
 <style is:global>
-  html { overflow-x: hidden; }
+  html { overflow-x: clip; }
 
   :root {
     /* 纯白（基础款） */
@@ -281,9 +306,18 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
     background-color: var(--color-bg);
     color: var(--color-text);
     line-height: 1.75;
+    /* Header 改为 fixed 后脱离文档流，这里留出 Header 高度，避免正文被遮挡 */
+    padding-top: 61px;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
+  }
+
+  /* 移动端 Header 高度略小（56+1px border） */
+  @media (max-width: 1023px) {
+    body {
+      padding-top: 57px;
+    }
   }
 
   /* ====== 通用 main 容器：自适应各端 ====== */
@@ -293,7 +327,7 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
     max-width: var(--max-width);
     margin: 0 auto;
     padding: 2rem 1rem;
-    overflow: hidden; /* 防止 sticky 失效 */
+    overflow-x: clip; /* clip 只裁剪横向、不创建滚动容器，避免破坏 sticky */
   }
 
   /* 宽版：用于文章页等需要三栏布局的页面 */
@@ -385,5 +419,36 @@ const pageUrl = canonicalURL ? `${siteUrl}${canonicalURL}` : siteUrl;
   th {
     background-color: var(--color-bg-secondary);
     font-weight: 600;
+  }
+
+  /* ====== 无障碍：跳到正文 + 可见焦点 + 动效降级 ====== */
+  .skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 1000;
+    padding: 0.5rem 1rem;
+    background: var(--color-primary);
+    color: #fff;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    text-decoration: none;
+    transition: top 0.2s ease;
+  }
+  .skip-link:focus {
+    top: 1rem;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
   }
 </style>

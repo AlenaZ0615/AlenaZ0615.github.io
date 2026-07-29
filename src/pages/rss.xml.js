@@ -8,14 +8,14 @@ export async function GET(context) {
   );
 
   return rss({
-    title: "HerStory · 她的故事",
-    description: "关注女性历史、权利、艺术与生理健康的科普平台",
+    title: "看见她",
+    description: "记录中国女性的历史、权利与力量",
     site: context.site || "https://herstory.space",
     items: sortedPosts.map((post) => ({
       title: post.data.title,
       description: post.data.description,
       pubDate: post.data.pubDate,
-      link: `/blog/${post.id}/`,
+      link: `/blog/${post.slug}/`,
     })),
     customData: `<language>zh-CN</language>`,
   });

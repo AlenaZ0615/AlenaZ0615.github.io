@@ -7,7 +7,7 @@ export async function GET() {
     .map((post) => ({
       title: post.data.title,
       description: post.data.description,
-      url: `/blog/${post.id}/`,
+      url: `/blog/${post.slug}/`,
       date: post.data.pubDate.toLocaleDateString("zh-CN", {
         year: "numeric",
         month: "long",

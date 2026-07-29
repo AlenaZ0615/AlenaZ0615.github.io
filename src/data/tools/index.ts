@@ -28,6 +28,7 @@ export const tools: ToolMeta[] = [
   { id: "asset-allocation", category: "finance", emoji: "🏦", title: "理财配置建议", description: "根据年龄、风险偏好生成个性化资产配置方案" },
   { id: "52-week-savings", category: "finance", emoji: "💳", title: "52周存钱挑战", description: "生成个性化存钱计划，每周递增轻松攒钱" },
   { id: "living-cost", category: "finance", emoji: "🏠", title: "独居成本计算器", description: "算算一个人住每月到底要花多少钱" },
+  { id: "income-split", category: "finance", emoji: "🧮", title: "收入分类规划", description: "输入月收入，按 3/4/5 账户法算建议分配，生活刚性开支可按你的实际情况改" },
 
   // ── 关系类 ──
   { id: "boundary-check", category: "relation", emoji: "🛡️", title: "边界感检测", description: "10 道情境题，测出你在关系中的边界健康度" },

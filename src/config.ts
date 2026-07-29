@@ -7,6 +7,14 @@ export interface ModuleInfo {
   color: string;
 }
 
+// ── 隐私友好分析（Umami / Plausible）。默认关闭，填好参数后把 enabled 改为 true 即生效。
+// Umami: 去 https://umami.is 注册（或自托管），创建站点后拿到脚本地址与 website id。
+// Plausible: 去 https://plausible.io 注册，拿到脚本地址与站点域名。
+export const analytics = {
+  umami: { enabled: false, src: "", id: "" },
+  plausible: { enabled: false, src: "", domain: "" },
+};
+
 export const modules: ModuleInfo[] = [
   {
     icon: "🌱",
@@ -44,8 +52,8 @@ export const modules: ModuleInfo[] = [
     icon: "🌿",
     name: "她·成长",
     slug: "growth",
-    desc: "关照身心，阅读观影，在真实的生活提案中，成为更完整的自己。",
-    tags: ["身心健康", "书影推荐", "工具箱"],
+    desc: "自我赋能的一站：身体健康的科学自护（武装身体），心理健康的情绪安顿（安顿内心），书影阅听的眼界拓展（武装头脑）。在真实的生活里，成为更完整的自己。",
+    tags: ["身体健康", "心理健康", "书影推荐", "工具箱"],
     color: "#10b981",
   },
   {

@@ -54,6 +54,6 @@ export const moduleCategoryOrder: Record<string, string[]> = {
   "portraits":    ["神话传说", "历史人物", "近代先驱", "当代榜样", "普通女性"],
   "rights":       ["职场权益", "婚姻家庭", "人身安全", "生育权益"],
   "records":      ["政策法规", "社会事件", "数据统计"],
-  "growth":       ["身心健康", "书影推荐", "生活提案"],
+  "growth":       ["身体健康", "心理健康", "书影推荐", "工具箱"],
   "perspectives": ["深度评论", "红黑榜", "国际观察"],
 };

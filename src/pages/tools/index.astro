@@ -1357,7 +1357,203 @@ function render52WeekSavings(container) {
   };
 }
 
-// ── 收入分配建议 ──
+// ── 收入分类规划 ──
+function renderIncomeSplit(container) {
+  const plans = {
+    auto:  { name: "智能推荐（按收入自动匹配）", note: "💡 低收入用 631 存钱法，中等收入用 532 法则，高收入用 5 账户法。" },
+    plan3: { name: "入门级 · 3 账户法", note: "🌱 适合月光族、理财新手：花的钱 / 存的钱 / 玩的钱，发薪日第一时间分配。" },
+    plan4: { name: "进阶级 · 4 账户法", note: "🌿 想兼顾风险与增值：在 3 账户基础上拆出「保命钱」，构建财务安全垫。" },
+    plan5: { name: "高阶版 · 5 账户法", note: "🌳 收入稳定、目标明确：把每笔钱的「使命」拆细，专款专用，避免挪用。" },
+  };
+  const plan3 = [
+    { name:"生活刚需账户", pct:55, min:50, max:60, color:"#ef4444", use:"房租/房贷、水电燃气、通勤、基础饮食、话费等「不花不行」的固定开支。", store:"货币基金、活期存款，随取随用。" },
+    { name:"强制储蓄账户", pct:25, min:20, max:30, color:"#10b981", use:"工资到账立刻转入，非紧急情况不动，攒首付、养老金、长期目标。", store:"定期存款、国债、指数基金定投。" },
+    { name:"弹性消费账户", pct:15, min:10, max:20, color:"#f59e0b", use:"社交聚餐、兴趣、小额购物、旅行等「提升幸福感」的非刚需支出。", store:"花完即止，避免过度压抑导致报复性消费。" },
+  ];
+  const plan4 = [
+    { name:"日常消费账户", pct:35, min:30, max:40, color:"#ef4444", use:"覆盖每月固定开支。", store:"活期 / 货币基金。" },
+    { name:"应急备用金账户", pct:12.5, min:10, max:15, color:"#3b82f6", use:"应对失业、生病、突发维修；存够 3–6 个月生活费即可。", store:"低风险、可快速赎回，如货币基金。" },
+    { name:"长期储蓄/投资账户", pct:25, min:20, max:30, color:"#10b981", use:"「保本增值」（国债、储蓄保险）+「风险增值」（股票、偏股基金）。", store:"定投指数基金、定期存款、国债。" },
+    { name:"自我提升账户", pct:7.5, min:5, max:10, color:"#8b5cf6", use:"报课程、考证书、学技能，提升未来赚钱能力。", store:"直接投入学习，是回报率最高的投资。" },
+  ];
+  const plan5 = [
+    { name:"生活必需账户", pct:45, min:40, max:50, color:"#ef4444", use:"覆盖所有刚性开支，是生活的底线。", store:"活期 / 货币基金。" },
+    { name:"应急保障账户", pct:12.5, min:10, max:15, color:"#3b82f6", use:"存够 6–12 个月生活费，可配置医疗险、意外险筑牢防火墙。", store:"货币基金 + 保障型保险。" },
+    { name:"长期增值账户", pct:22.5, min:20, max:25, color:"#10b981", use:"「稳健增值」（定存、国债）+「风险增值」（基金、股票），随年龄降低风险比例。", store:"指数基金定投、定期存款、国债。" },
+    { name:"目标储蓄账户", pct:12.5, min:10, max:15, color:"#f59e0b", use:"为具体目标单独存钱：买房 / 旅行 / 换车基金，每个目标单独开子账户。", store:"单独子账户，一目了然。" },
+    { name:"快乐/提升账户", pct:7.5, min:5, max:10, color:"#8b5cf6", use:"一半用于兴趣娱乐，一半用于学习提升，兼顾当下快乐与未来成长。", store:"灵活使用。" },
+  ];
+  function getAccounts(planId, income) {
+    if (planId === "auto") {
+      if (income < 4000) {
+        return [
+          { name:"生活开支账户", pct:60, min:60, max:60, color:"#ef4444", use:"优先覆盖基本生活，先把储蓄习惯养起来。", store:"日常开销。" },
+          { name:"强制储蓄账户", pct:30, min:30, max:30, color:"#10b981", use:"工资到账先转走，攒下第一桶金。", store:"定期存款、货币基金。" },
+          { name:"应急账户", pct:10, min:10, max:10, color:"#3b82f6", use:"应对突发小额支出，避免动用储蓄。", store:"可快速赎回的货币基金。" },
+        ];
+      } else if (income <= 10000) {
+        return [
+          { name:"生活账户", pct:50, min:50, max:50, color:"#ef4444", use:"日常固定开支。", store:"活期 / 货币基金。" },
+          { name:"储蓄投资账户", pct:30, min:30, max:30, color:"#10b981", use:"攒钱 + 稳健增值，平衡生活与攒钱。", store:"指数基金定投、定期存款。" },
+          { name:"弹性消费账户", pct:20, min:20, max:20, color:"#f59e0b", use:"社交、兴趣、购物、旅行。", store:"花完即止。" },
+        ];
+      }
+      return plan5;
+    }
+    return { plan3, plan4, plan5 }[planId];
+  }
+
+  container.innerHTML = `
+    <div class="tt">
+      <div class="tt-header">
+        <span class="tt-emoji">🧮</span>
+        <div>
+          <h2 class="tt-title">收入分类规划</h2>
+          <p class="tt-desc">输入月收入和每月必花的「生活刚性开支」，选一套方案，算出每个账户该放多少钱。核心：按用途隔离资金、强制储蓄、先存后花。</p>
+        </div>
+      </div>
+      <div class="tt-form">
+        <div class="ti-group">
+          <label class="ti-label">每月到手收入</label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="is-income" type="number" value="8000" min="0" step="100">
+            <span class="ti-suffix">元/月</span>
+          </div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">每月生活刚性开支 <span class="is-label-hint">（房租/房贷/水电/吃饭等必花）</span></label>
+          <div class="ti-wrap">
+            <input class="ti-input" id="is-rigid" type="number" min="0" step="100" placeholder="如 5000">
+            <span class="ti-suffix">元/月</span>
+          </div>
+          <div class="is-rigid-hint" id="is-rigid-hint"></div>
+        </div>
+        <div class="ti-group">
+          <label class="ti-label">选择划分方案</label>
+          <div id="is-plans" style="display:flex;flex-direction:column;gap:0.5rem">
+            ${Object.entries(plans).map(([id,p]) => `
+              <label class="is-plan">
+                <input type="radio" name="is-plan" value="${id}" ${id==="auto"?"checked":""}>
+                <span><strong class="is-plan-name">${p.name}</strong><span class="is-plan-note">${p.note}</span></span>
+              </label>
+            `).join("")}
+          </div>
+        </div>
+        <button class="tt-btn" id="is-calc">生成分配方案</button>
+      </div>
+      <div class="tt-result" id="is-result" hidden></div>
+    </div>
+  `;
+
+  const $ = id => document.getElementById(id);
+
+  function syncPlanStyle() {
+    $("is-plans").querySelectorAll(".is-plan").forEach(l => {
+      const on = l.querySelector("input").checked;
+      l.classList.toggle("active", on);
+    });
+  }
+
+  // 根据当前方案与收入，更新「生活刚性开支」的建议区间提示
+  function refreshRigidHint() {
+    const income = parseFloat($("is-income").value) || 0;
+    const planId = document.querySelector('input[name="is-plan"]:checked').value;
+    const acc = getAccounts(planId, income);
+    const r = acc[0];
+    const lo = Math.round(income * r.min / 100);
+    const hi = Math.round(income * r.max / 100);
+    const rng = (r.min === r.max) ? formatMoney(lo) : (formatMoney(lo) + " ~ " + formatMoney(hi));
+    const hint = $("is-rigid-hint");
+    if (hint) hint.innerHTML = `建议 ${rng}（${r.min===r.max?r.min:r.min+"–"+r.max}%）。留空则按建议中值算。`;
+  }
+
+  $("is-plans").querySelectorAll("input").forEach(r => {
+    r.onchange = () => { syncPlanStyle(); refreshRigidHint(); };
+  });
+  $("is-income").addEventListener("input", refreshRigidHint);
+  syncPlanStyle();
+  refreshRigidHint();
+
+  function calc() {
+    const income = parseFloat($("is-income").value) || 0;
+    if (income <= 0) { $("is-result").hidden = true; alert("请输入有效的月收入～"); return; }
+    const planId = document.querySelector('input[name="is-plan"]:checked').value;
+    const raw = getAccounts(planId, income);
+    const chosen = plans[planId];
+
+    // 刚性账户：优先用用户填写，否则用建议中值
+    const r0 = raw[0];
+    let R = parseFloat($("is-rigid").value);
+    if (!R || R < 0) R = Math.round(income * (r0.min + r0.max) / 2 / 100);
+    R = Math.min(R, income);
+
+    const accounts = raw.map(a => {
+      a.sug = Math.round(income * a.pct / 100);
+      a.lo = Math.round(income * a.min / 100);
+      a.hi = Math.round(income * a.max / 100);
+      return a;
+    });
+    accounts[0].amt = R;
+    const S = Math.max(0, income - R);
+    const otherSum = accounts.filter((_, i) => i !== 0).reduce((s,a)=>s+a.pct,0);
+    accounts.forEach((a, i) => {
+      if (i === 0) return;
+      a.amt = otherSum > 0 ? Math.round(S * a.pct / otherSum) : 0;
+    });
+
+    render(accounts, income, chosen);
+  }
+
+  function render(accounts, income, chosen) {
+    const cards = accounts.map((a, idx) => {
+      const rangeTxt = (a.min === a.max) ? formatMoney(a.lo) : (formatMoney(a.lo) + " ~ " + formatMoney(a.hi));
+      const pctNow = Math.round(a.amt / income * 100) || 0;
+      const amtHtml = `<div class="is-card-amt" style="color:${a.color}">${formatMoney(a.amt)}</div>`;
+      const pctBadge = `<span class="is-card-pct" style="color:${a.color};background:${a.color}14">${pctNow}%</span>`;
+      const rangeLine = `<div class="is-card-range">建议 ${rangeTxt}（${a.min===a.max?a.min:a.min+"–"+a.max}%）</div>`;
+      return `
+        <div class="is-card">
+          <div class="is-card-head">
+            <span class="is-card-name">${a.name}${idx===0?' <span class="is-rigid-badge">刚性</span>':''}</span>
+            ${pctBadge}
+          </div>
+          ${amtHtml}
+          ${rangeLine}
+          <div class="is-card-bar"><div class="is-card-fill" style="width:${pctNow}%;background:${a.color}"></div></div>
+          <div class="is-card-use"><strong>用途</strong>：${a.use}</div>
+          <div class="is-card-use"><strong>存放</strong>：${a.store}</div>
+        </div>
+      `;
+    }).join("");
+
+    const total = accounts.reduce((s,a)=>s+a.pct,0);
+    const saved = accounts.filter(a=>/储蓄|应急|增值|投资|保障|目标/.test(a.name)).reduce((s,a)=>s+a.amt,0);
+
+    $("is-result").innerHTML = `
+      <div class="is-result-title">📊 ${chosen.name}</div>
+      <div class="is-result-sub">月收入 ${formatMoney(income)} · 共 ${accounts.length} 个账户${
+        Math.abs(total-100) > 0.5 ? ` · <span style="color:#f59e0b">建议比例合计 ${total}%</span>` : " · 建议比例合计 100%"
+      }</div>
+      <div class="is-tip">💡 比例仅供参考。上面「生活刚性开支」是你实际必花的钱，下面储蓄 / 投资 / 弹性账户已按<strong>剩余收入</strong>自动分配。</div>
+      <div class="is-cards">${cards}</div>
+      <div class="bmi-note-box" style="margin-top:0">
+        💰 本月可「攒下 / 保命」金额约 <strong style="color:#10b981">${formatMoney(saved)}</strong>（储蓄 + 应急 + 增值类账户）。<br>
+        📌 <strong>关键原则</strong>：① 先存后花，工资到账先转走储蓄部分；② 物理隔离，每个账户用不同银行卡 / APP；③ 比例随目标动态调整。
+      </div>
+    `;
+    $("is-result").hidden = false;
+  }
+
+  // 实时重算：改收入或刚性开支时即刻更新结果
+  function liveRecalc() {
+    if ($("is-result").hidden) return;
+    calc();
+  }
+  $("is-income").addEventListener("input", liveRecalc);
+  $("is-rigid").addEventListener("input", liveRecalc);
+  $("is-calc").onclick = calc;
+  calc();
+}
 
 // ── 独居成本计算器 ──
 function renderLivingCost(container) {
@@ -1743,6 +1939,7 @@ const renderers = {
   "daily-water": renderDailyWater,
   "52-week-savings": render52WeekSavings,
   "living-cost": renderLivingCost,
+  "income-split": renderIncomeSplit,
   "social-energy": renderSocialEnergy,
   "relation-satisfaction": renderRelationSatisfaction,
   "conflict-style": renderConflictStyle,
@@ -2559,4 +2756,173 @@ select.ti-input {
 :root[data-theme="dark"] .bc-q {
   background: var(--color-bg-secondary);
 }
+
+/* ====== 收入分类规划 ====== */
+.is-plan {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.7rem 0.85rem;
+  border: 1.5px solid #d1d5db;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: #fff;
+}
+.is-plan.active {
+  border-color: #10b981;
+  background: #10b98106;
+}
+.is-plan input[type="radio"] {
+  margin-top: 0.2rem;
+  accent-color: #10b981;
+  flex-shrink: 0;
+}
+.is-plan-name {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #374151;
+}
+.is-plan-note {
+  font-size: 0.78rem;
+  color: #6b7280;
+  line-height: 1.5;
+}
+.is-result-title {
+  font-weight: 700;
+  font-size: 1rem;
+  margin-bottom: 0.2rem;
+  color: var(--color-text);
+}
+.is-result-sub {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 1rem;
+}
+.is-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1rem;
+}
+.is-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 1.1rem 1.2rem;
+  background: #fff;
+}
+:root[data-theme="dark"] .is-card {
+  background: var(--color-card-bg);
+  border-color: var(--color-border);
+}
+.is-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.is-card-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #374151;
+}
+:root[data-theme="dark"] .is-card-name { color: var(--color-text); }
+.is-card-pct {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+}
+.is-card-amt {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+  margin-bottom: 0.1rem;
+}
+.is-card-range {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  margin-bottom: 0.6rem;
+}
+.is-card-bar {
+  height: 8px;
+  background: #f1f5f9;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 0.7rem;
+}
+.is-card-fill { height: 100%; border-radius: 4px; }
+.is-card-use {
+  font-size: 0.8rem;
+  color: #6b7280;
+  line-height: 1.6;
+}
+.is-card-use strong { color: #374151; }
+:root[data-theme="dark"] .is-card-use strong { color: var(--color-text-secondary); }
+
+/* 收入分类规划：可编辑的刚性开支 + 提示 */
+.is-rigid-badge {
+  display: inline-block;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #fff;
+  background: #ef4444;
+  border-radius: 999px;
+  padding: 0.05rem 0.4rem;
+  margin-left: 0.2rem;
+  vertical-align: middle;
+  letter-spacing: 0.02em;
+}
+.is-amt-edit {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.1rem;
+}
+.is-amt-input {
+  width: 7rem;
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1.1;
+  padding: 0.15rem 0.4rem;
+  border: 1.5px solid #ef4444;
+  border-radius: 10px;
+  color: #ef4444;
+  background: #fff;
+  outline: none;
+}
+.is-amt-input:focus { box-shadow: 0 0 0 3px #ef444422; }
+:root[data-theme="dark"] .is-amt-input { background: var(--color-card-bg); color: #f87171; }
+.is-amt-suffix { font-size: 0.72rem; color: #9ca3af; }
+.is-tip {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 1rem;
+  line-height: 1.55;
+}
+.is-tip strong { color: #92400e; }
+:root[data-theme="dark"] .is-tip { background: #3a2e0a; border-color: #5c4a10; }
+:root[data-theme="dark"] .is-tip strong { color: #fcd34d; }
+
+/* 生活刚性开支输入框下方的建议提示 */
+.is-label-hint {
+  font-size: 0.72rem;
+  color: #9ca3af;
+  font-weight: 400;
+}
+.is-rigid-hint {
+  font-size: 0.76rem;
+  color: #6b7280;
+  margin-top: 0.35rem;
+  line-height: 1.5;
+}
+.is-rigid-hint::before {
+  content: "💡 ";
+}
+:root[data-theme="dark"] .is-rigid-hint { color: var(--color-text-secondary); }
 </style>

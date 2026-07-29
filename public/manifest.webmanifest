@@ -1,0 +1,13 @@
+{
+  "name": "HerStory · 她的故事",
+  "short_name": "HerStory",
+  "description": "关注女性历史、权利、艺术与生理健康的科普平台",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf6f0",
+  "theme_color": "#c77d8d",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
