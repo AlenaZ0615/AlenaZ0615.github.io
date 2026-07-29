@@ -20,6 +20,9 @@ Thumbs.db
 # Astro
 .astro/
 
+# AI/agent working scratch (logs, temp files, memory drafts)
+.workbuddy/
+
 # logs
 *.log
 
