@@ -21,9 +21,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # GitHub Pages 项目站点地址与 base 路径
+      # 仓库名为 用户名.github.io，属于 GitHub Pages 用户站点，根路径即站点根，base 必须为空
       GITHUB_PAGES_SITE: https://alenaz0615.github.io
-      GITHUB_PAGES_BASE: /AlenaZ0615.github.io
+      GITHUB_PAGES_BASE: ""
     steps:
       - name: Checkout
         uses: actions/checkout@v4
