@@ -2,8 +2,15 @@ import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
 
 // https://astro.build/config
+// site / base 支持环境变量覆盖：
+// - 本地或 herstory.space 部署时回退到默认值
+// - GitHub Pages 部署时由 Actions 注入 GITHUB_PAGES_SITE / GITHUB_PAGES_BASE
+const site = process.env.GITHUB_PAGES_SITE || "https://herstory.space";
+const base = process.env.GITHUB_PAGES_BASE || "";
+
 export default defineConfig({
-  site: "https://herstory.space",
+  site,
+  base,
   integrations: [sitemap()],
   redirects: {
     // 拆分「身心健康」→「身体健康 / 心理健康」后，保旧 URL 不 404
